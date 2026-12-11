@@ -1,0 +1,59 @@
+function dealWorkers()
+    local b = getObjectFromGUID('a6bbdf')
+    b.shuffle()
+    local playerTable = {
+        ['White'] = Vector({-37.00, 3.35, -14.00}),
+        ['Orange'] = Vector({-37.00, 3.35, 14.00}),
+        ['Pink'] = Vector({37.00, 3.35, 14.00}),
+        ['Teal'] = Vector({37.00, 3.35, -14.00}),
+    }
+    local offset = Vector(1,0,0)
+    for _,color in ipairs(seatedPlayers) do
+        local pos = playerTable[color]
+        local o = b.takeObject({position=pos+offset})
+        local firstColor = o.getGMNotes()
+        --find 2nd worker
+        for _,obj in ipairs(b.getObjects()) do
+            if obj.gm_notes~=firstColor then
+                b.takeObject({guid = obj.guid, position=pos-offset})
+                break
+            end
+        end
+    end
+    --return remaining workers to bag
+    local w = getObjectFromGUID('f84396')
+    for i=1,b.getQuantity() do
+        w.putObject(b.takeObject())
+    end
+    b.destruct()
+end
+
+function filterWorkerBag()
+    if PLAYER_COUNT <= 2 then
+        filter()
+    else
+        filter()
+        filter()
+    end
+end
+
+function filter()
+    local b =getObjectFromGUID('f84396')
+    t  = {
+        ['White'] = false,
+        ['Yellow'] = false,
+        ['Red'] = false,
+        ['Green'] = false,
+        ['Blue'] = false,
+    }
+    for _,obj in ipairs(b.getObjects()) do
+        local str = obj.gm_notes
+        if not t[str] then
+            --print(str)
+            t[str] = obj.guid
+        end
+    end
+    for _,g in pairs(t) do
+        b.takeObject({guid=g}).destruct()
+    end
+end

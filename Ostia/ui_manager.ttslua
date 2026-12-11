@@ -1,0 +1,186 @@
+-- Ostia - setup UI: player count, expansion toggles and the start button.
+
+-- Index of each setup button on the table object, by name, filled in as the
+-- buttons are created so editButton never depends on creation order.
+local setupButtons = {}
+
+local BUTTON_DEFAULTS = {
+	rotation = { 0, 180, 0 },
+	height = 1000,
+	font_size = 500,
+	color = { 0, 0, 0, 1 },
+	font_color = { 1, 1, 1, 1 },
+	scale = { 0.2, 0.2, 0.2 },
+	tooltip = "",
+}
+
+local function addSetupButton(name, params)
+	local tableObject = getObjectFromGUID(TABLE_GUID)
+
+	local button = {}
+	for k, v in pairs(BUTTON_DEFAULTS) do button[k] = v end
+	for k, v in pairs(params) do button[k] = v end
+
+	tableObject.createButton(button)
+	setupButtons[name] = #tableObject.getButtons() - 1
+end
+
+local function editSetupButton(name, params)
+	params.index = setupButtons[name]
+	getObjectFromGUID(TABLE_GUID).editButton(params)
+end
+
+local function toggleColor(enabled)
+	return enabled and TOGGLE_ON_COLOR or TOGGLE_OFF_COLOR
+end
+
+-- Only the host and promoted players may change the setup or start the game.
+local function canUseSetup(color)
+	local player = Player[color]
+	if player and player.admin then
+		return true
+	end
+
+	broadcastToColor("Only the host or a promoted player can change the setup.", color, WARNING_COLOR)
+	return false
+end
+
+function none()
+end
+
+function createSetupButtons()
+	-- Player count ---------------------------------------------------------
+	addSetupButton("playerCount", {
+		click_function = "none",
+		label = "Players: " .. playerCount,
+		position = { 6, 11, -3 },
+		width = 2400,
+	})
+
+	addSetupButton("decPlayers", {
+		click_function = "DecNumberOfPlayers",
+		label = "<",
+		position = { 6.6, 11, -3 },
+		width = 400,
+	})
+
+	addSetupButton("incPlayers", {
+		click_function = "IncNumberOfPlayers",
+		label = ">",
+		position = { 5.4, 11, -3 },
+		width = 400,
+	})
+
+	-- Expansions -----------------------------------------------------------
+	addSetupButton("patronus", {
+		click_function = "PatronusToggle",
+		label = "Patronus",
+		position = { 6, 11, -3.5 },
+		width = 2000,
+		font_size = 400,
+		color = toggleColor(usePatronus),
+	})
+
+	addSetupButton("merchant", {
+		click_function = "MerchantToggle",
+		label = "Merchant",
+		position = { 6, 11, -4 },
+		width = 2000,
+		font_size = 400,
+		color = toggleColor(useMerchant),
+	})
+
+	addSetupButton("pirate", {
+		click_function = "PirateToggle",
+		label = "Pirate",
+		position = { 6, 11, -4.5 },
+		width = 2000,
+		font_size = 400,
+		color = toggleColor(usePirate),
+	})
+
+	-- Start ----------------------------------------------------------------
+	addSetupButton("start", {
+		click_function = "StartGame",
+		label = "Start",
+		position = { 6, 11, -5 },
+		width = 2400,
+		font_size = 700,
+		color = { 0, 0.5, 0, 1 },
+		tooltip = "Start the game.\nRight-click to start even if the seated players don't match the player count.",
+	})
+end
+
+-- Player count -------------------------------------------------------------
+function updatePlayerCountButton()
+	editSetupButton("playerCount", { label = "Players: " .. playerCount })
+end
+
+function DecNumberOfPlayers(_, color)
+	if not canUseSetup(color) then return end
+
+	if playerCount > MIN_PLAYERS then
+		playerCount = playerCount - 1
+		updatePlayerCountButton()
+	end
+end
+
+function IncNumberOfPlayers(_, color)
+	if not canUseSetup(color) then return end
+
+	if playerCount < #PLAYER_COLORS then
+		playerCount = playerCount + 1
+		updatePlayerCountButton()
+	end
+end
+
+-- Expansion toggles --------------------------------------------------------
+function PatronusToggle(_, color)
+	if not canUseSetup(color) then return end
+	usePatronus = not usePatronus
+	editSetupButton("patronus", { color = toggleColor(usePatronus) })
+end
+
+function MerchantToggle(_, color)
+	if not canUseSetup(color) then return end
+	useMerchant = not useMerchant
+	editSetupButton("merchant", { color = toggleColor(useMerchant) })
+end
+
+function PirateToggle(_, color)
+	if not canUseSetup(color) then return end
+	usePirate = not usePirate
+	editSetupButton("pirate", { color = toggleColor(usePirate) })
+end
+
+-- Start --------------------------------------------------------------------
+-- Right-click (altClick) starts even when the seated players don't match the
+-- chosen player count; the empty seats are then filled with free board colours.
+function StartGame(_, color, altClick)
+	if not canUseSetup(color) then return end
+
+	local colors, problem = choosePlayerColors(altClick)
+	if not colors then
+		broadcastToColor(problem, color, WARNING_COLOR)
+		return
+	end
+
+	-- Check every object setup needs before touching anything, so a missing
+	-- object can't leave the table half set up.
+	local missing = findMissingSetupObjects(colors)
+	if #missing > 0 then
+		broadcastToColor("Can't start: " .. #missing .. " setup object(s) are missing. See chat.", color, WARNING_COLOR)
+		for _, line in ipairs(missing) do
+			printToColor(" - " .. line, color, WARNING_COLOR)
+		end
+		return
+	end
+
+	warnAboutPlayersWithoutBoards()
+
+	activeColors = colors
+	playerCount = #colors
+	gameStarted = true
+	getObjectFromGUID(TABLE_GUID).clearButtons()
+	setupGame()
+end

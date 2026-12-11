@@ -100,6 +100,18 @@ EdificeBags = {
   PawnAge3 = getObjectFromGUID("a498a3")
 }
 
+-- [[BAGS | MYTHS]]
+MythBags = {
+  Base = getObjectFromGUID("MYTH00"),
+  Teams = getObjectFromGUID("MYTH01"),
+  NoCities = getObjectFromGUID("MYTH02"),
+  Cities = getObjectFromGUID("MYTH03"),
+  SixPlayers = getObjectFromGUID("MYTH04"),
+  Leaders = getObjectFromGUID("MYTH05"),
+  Ruins = getObjectFromGUID("MYTH06"),
+  NoTeams = getObjectFromGUID("MYTH07")
+}
+
 -- [[BAGS | WONDERS]]
 WonderBags = {
   Base = getObjectFromGUID("56d45b"),
@@ -108,6 +120,7 @@ WonderBags = {
   Armada = getObjectFromGUID("0c6087"),
   Edifice = getObjectFromGUID("d9d9c0"),
   Ruins = getObjectFromGUID("695adc"),
+  Myths = getObjectFromGUID("MYTH08"),
   Collection = getObjectFromGUID("7c6699"),
   Frontiers = getObjectFromGUID("caca98"),
   Promo = getObjectFromGUID("01d275"),

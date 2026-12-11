@@ -1,0 +1,101 @@
+function table.shuffle(list)
+	for i = #list, 2, -1 do
+		local j = math.random(i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
+
+function empty() end
+
+function multiDestruct(t)
+    for _,o in ipairs(t) do
+        if type(o)=='string' then
+            local obj = getObjectFromGUID(o)
+            if obj then
+                zoneDestruct(obj)
+            end
+        else
+            zoneDestruct(o)
+        end
+    end
+end
+
+function multiDestruct2(t)
+    for _,o in ipairs(t) do
+        if type(o)=='string' then
+            local obj = getObjectFromGUID(o)
+            if obj then
+                zoneDestruct2(obj)
+            end
+        else
+            zoneDestruct2(o)
+        end
+    end
+end
+
+function zoneDestruct(obj)
+    if obj.type == 'Scripting' then
+        local objs = obj.getObjects()
+        for _,o in ipairs(objs) do
+            o.destruct()
+        end
+        obj.destruct()
+    else
+        obj.destruct()
+    end
+end
+
+function zoneDestruct2(obj)
+    if obj.type == 'Scripting' then
+        local objs = obj.getObjects()
+        for _,o in ipairs(objs) do
+            if not o.hasTag('Purple') then o.destruct() end
+        end
+        obj.destruct()
+    else
+        obj.destruct()
+    end
+end
+
+function updateLabel(obj, value)
+    obj.setGMNotes(value)
+    local f = 1000
+    if value>=10 then f = 600 end
+    obj.editButton({
+        index = 0,
+        label = value,
+        font_size = f
+    })
+end
+
+function getDeckOrCard(g)
+    local zone = getObjectFromGUID(g)
+    for _,obj in ipairs(zone.getObjects()) do
+        if obj.type == 'Deck' or obj.type == 'Card' then
+            return obj
+        end
+    end
+end
+
+function takeByGMNotes(bag,str,parameters)
+    for _,obj in ipairs(bag.getObjects()) do
+        if obj.gm_notes == str then
+            parameters.guid = obj.guid
+            return bag.takeObject(parameters)
+        end
+    end
+    return nil
+end
+
+function shiftBoard(board,zone,destPos)
+    local objs = zone.getObjects()
+    local boardPos = board.getPosition()
+
+    board.setPosition(destPos)
+    for _,obj in ipairs(objs) do
+        if obj~=board then
+            local offset = obj.getPosition()-boardPos
+            obj.setPosition(destPos+offset)
+        end
+    end
+end

@@ -1,0 +1,16 @@
+#include !\Tawan\utils.ttslua
+#include !\Tawan\ui_manager.ttslua
+#include !\Tawan\game_setup.ttslua
+#include !\Tawan\refill.ttslua
+#include !\Tawan\workers.ttslua
+#include !\Tawan\dev.ttslua
+
+function onLoad()
+    if getObjectFromGUID('3835be') then
+        createSetupButtons()
+    else
+        createRefillButtons()
+        --restore player count
+        PLAYER_COUNT = tonumber(getObjectFromGUID('02d3b0').getGMNotes())
+    end
+end

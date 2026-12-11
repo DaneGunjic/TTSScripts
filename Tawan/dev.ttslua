@@ -1,0 +1,61 @@
+--[[
+function onLoad(save_state)
+    getObjectFromGUID('5bf9ed').createButton({
+        width=1000,
+        height=1000,
+        click_function = "asdf",
+        position = {0,1,0},
+    })
+end
+
+
+function asdf()
+    local a = getObjectFromGUID('ff2fb8')
+    local b = getObjectFromGUID('4f8ce1')
+    --local c = getObjectFromGUID('4a5542')
+    --local d = getObjectFromGUID('c26e62')
+
+    local num = 19
+    local div = num+1
+
+    local startpos = a.getPosition()
+    local offset = (b.getPosition()-a.getPosition())*(1/div)
+    for i=1,num do
+        a.clone({position = startpos+i*offset})
+    end
+end
+]]
+
+--[[
+    local startpos = c.getPosition()
+    local offset = (d.getPosition()-c.getPosition())*(1/div)
+    for i=1,num do
+        c.clone({position = startpos+i*offset})
+    end
+end]]
+
+--[[
+function onLoad()
+    getObjectFromGUID('8b8063').createButton(
+    {
+        click_function = 'asdf',
+        position = {0,2,0}
+    })
+end
+
+function asdf()
+    local target = getObjectFromGUID('6beabe')
+    local objGs = {'060ca8','e2b8fb','8cbc66','0b467d',}
+    local snaps = target.getSnapPoints()
+    for _,g in ipairs(objGs) do
+        local obj = getObjectFromGUID(g)
+        local snap = {}
+        snap.position = target.positionToLocal(obj.getPosition())
+        snap.tags = {'God'}
+        snap.rotation_snap = true
+        snap.rotation = {0,0,0}
+        table.insert(snaps,snap)
+    end
+    target.setSnapPoints(snaps)
+end
+]]

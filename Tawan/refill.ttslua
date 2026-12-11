@@ -1,0 +1,161 @@
+function refillBuildings()
+    if WAIT_BUILDINGS then return
+    else
+        WAIT_BUILDINGS = true
+        Wait.time(function() WAIT_BUILDINGS = false end, 1)
+    end
+
+    local t = {
+        {
+            deckZone = 'e69454',
+            slots = {getObjectFromGUID('943f0e'),getObjectFromGUID('b0e847'),}
+        },
+        {
+            deckZone = '3a7107',
+            slots = {getObjectFromGUID('9a5675'),getObjectFromGUID('70258d'),}
+        },
+        {
+            deckZone = '37d298',
+            slots = {getObjectFromGUID('09a869'),getObjectFromGUID('be3b05'),}
+        },
+    }
+
+    local n = 2
+    if getObjectFromGUID('d9f9a0') then n = 3 end
+
+    for i=1,n do
+        local data = t[i]
+        local d = getDeckOrCard(data.deckZone)
+
+        if d then
+            for _,slot in ipairs(data.slots) do
+                local objs = slot.getObjects()
+                if #objs==0 and d.getQuantity()>0 then
+                    d.takeObject({position=slot.getPosition(),rotation={0,180,0}})
+                end
+            end
+        end
+    end
+end
+
+function refillVillage()
+    if WAIT_VILLAGE then return
+    else
+        WAIT_VILLAGE = true
+        Wait.time(function() WAIT_VILLAGE = false end, 1)
+    end
+
+    local bag = getObjectFromGUID('f84396')
+    local zones = nil
+    if PLAYER_COUNT <= 2 then
+        zones = {
+            getObjectFromGUID('d33c50'),
+            getObjectFromGUID('37eee3'),
+            getObjectFromGUID('9e3232'),
+            getObjectFromGUID('e496f9'),
+            getObjectFromGUID('7772ce'),
+        }
+    elseif PLAYER_COUNT == 3 then
+        zones = {
+            getObjectFromGUID('d33c50'),
+            getObjectFromGUID('37eee3'),
+            getObjectFromGUID('9e3232'),
+            getObjectFromGUID('e496f9'),
+            getObjectFromGUID('7772ce'),
+            getObjectFromGUID('92a5d1'),
+        }
+    else
+        zones = {
+            getObjectFromGUID('d33c50'),
+            getObjectFromGUID('37eee3'),
+            getObjectFromGUID('9e3232'),
+            getObjectFromGUID('e496f9'),
+            getObjectFromGUID('7772ce'),
+            getObjectFromGUID('92a5d1'),
+            getObjectFromGUID('30bb1d'),
+            getObjectFromGUID('69134d'),
+        }
+    end
+
+    for _,zone in ipairs(zones) do
+        local objs = zone.getObjects()
+        if #objs==0 and bag.getQuantity()>0 then
+            bag.takeObject({position=zone.getPosition()})
+        end
+    end
+
+end
+
+function refillNomads()
+    if WAIT_NOMADS then return
+    else
+        WAIT_NOMADS = true
+        Wait.time(function() WAIT_NOMADS = false end, 1)
+    end
+
+    local bag = getObjectFromGUID('f84396')
+    local zones = nil
+    if PLAYER_COUNT <= 2 then
+        zones = {
+            getObjectFromGUID('762040'),
+            getObjectFromGUID('8c216c'),
+            getObjectFromGUID('4bf081'),
+            getObjectFromGUID('550c1f'),
+        }
+    elseif PLAYER_COUNT == 3 then
+        zones = {
+            getObjectFromGUID('762040'),
+            getObjectFromGUID('8c216c'),
+            getObjectFromGUID('4bf081'),
+            getObjectFromGUID('550c1f'),
+            getObjectFromGUID('ef58fc'),
+        }
+    else
+        zones = {
+            getObjectFromGUID('762040'),
+            getObjectFromGUID('8c216c'),
+            getObjectFromGUID('4bf081'),
+            getObjectFromGUID('550c1f'),
+            getObjectFromGUID('ef58fc'),
+            getObjectFromGUID('56352c'),
+            getObjectFromGUID('3a3438'),
+        }
+    end
+
+    for _,zone in ipairs(zones) do
+        local objs = zone.getObjects()
+        if #objs==0 and bag.getQuantity()>0 then
+            bag.takeObject({position=zone.getPosition()})
+        end
+    end
+
+    --refill newcomers
+    if getObjectFromGUID('d9f9a0') then refillNewcomers() end
+
+end
+
+function refillNewcomers()
+    if WAIT_NEWCOMERS then return
+    else
+        WAIT_NEWCOMERS = true
+        Wait.time(function() WAIT_NEWCOMERS = false end, 1)
+    end
+
+    local bag = getObjectFromGUID('d9f9a0')
+    local zones = {
+            getObjectFromGUID('b4c7af'),
+            getObjectFromGUID('94d10d'),
+            getObjectFromGUID('09c5d7'),
+        }
+
+    for _,zone in ipairs(zones) do
+        local objs = zone.getObjects()
+        if #objs==0 and bag.getQuantity()>0 then
+            bag.takeObject({position=zone.getPosition()})
+        end
+    end
+
+    --refill newcomers
+    if getObjectFromGUID('d9f9a0') then refillNewcomers() end
+
+end

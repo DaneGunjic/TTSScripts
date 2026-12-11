@@ -1,0 +1,456 @@
+function startGame()
+    --flag handling
+    if FLAGS.USE_TEMPLE_RANDOM then
+        local n = math.random(1,2)
+        if n==1 then FLAGS.USE_TEMPLE_A = true else FLAGS.USE_TEMPLE_B = true end
+    elseif FLAGS.USE_TEMPLE_RANDOM_BASE then
+        local n = math.random(1,3)
+        if n ~= 3 then
+            if n==1 then FLAGS.USE_TEMPLE_A = true else FLAGS.USE_TEMPLE_B = true end
+        end
+    end
+
+    if FLAGS.USE_TEMPLE_A or FLAGS.USE_TEMPLE_B then
+        FLAGS.USE_TEMPLE_BASE = false
+    end
+
+    for _,obj in ipairs(getAllObjects()) do
+        if obj.hasTag("UI") then obj.destruct() end
+    end
+    Notes.setNotes("")
+
+    local t = {"White", "Teal", "Orange", "Pink",}
+    seatedPlayers = {}
+    unseatedPlayers = {}
+
+    for _,color in ipairs(t) do
+        if Player[color].seated then
+            table.insert(seatedPlayers,color)
+        else
+            table.insert(unseatedPlayers,color)
+        end
+    end
+    if #seatedPlayers~=PLAYER_COUNT then
+        seatedPlayers = {}
+        unseatedPlayers = {}
+        for i=1,PLAYER_COUNT do
+            table.insert(seatedPlayers,t[i])
+        end
+        for i=PLAYER_COUNT+1,4 do
+            table.insert(unseatedPlayers,t[i])
+        end
+    end
+
+    --solo
+    if PLAYER_COUNT == 1 then
+        if Player['White'].seated then
+            SOLO_COLOR = 'Orange'
+            seatedPlayers = {'White','Orange'}
+            unseatedPlayers = {'Pink','Teal'}
+        elseif Player['Orange'].seated then
+            SOLO_COLOR = 'White'
+            seatedPlayers = {'White','Orange'}
+            unseatedPlayers = {'Pink','Teal'}
+        elseif Player['Teal'].seated then
+            SOLO_COLOR = 'Pink'
+            unseatedPlayers = {'White','Orange'}
+            seatedPlayers = {'Pink','Teal'}
+        else --pink
+            SOLO_COLOR = 'Teal'
+            unseatedPlayers = {'White','Orange'}
+            seatedPlayers = {'Pink','Teal'}
+        end
+    end
+
+    for _,obj in ipairs(getAllObjects()) do
+        for _,color in ipairs(unseatedPlayers) do
+            if obj.hasTag(color) then obj.destruct() end
+        end
+    end
+
+    if not FLAGS.USE_VASSALS then
+        for _,obj in ipairs(getAllObjects()) do
+            if obj.hasTag("Vassal") then obj.destruct() end
+        end
+    end
+
+    if not FLAGS.USE_NOBLES then
+        multiDestruct({'c6fd72','29aac9','649f76','d9f9a0','97f3db'})
+        if FLAGS.USE_VASSALS then --remove noble tile
+            takeByGMNotes(getObjectFromGUID('38e0f3'),'10',{}).destruct()
+        end
+    end
+
+    if not FLAGS.USE_NEW_BUILDINGS then
+        multiDestruct({'ded6af','fe103d',})
+    end
+
+    if not FLAGS.USE_CHILDREN then
+        multiDestruct({'dab29e','4994c8','828d60','ba6ff1','939f74',})
+    end
+
+    if PLAYER_COUNT>1 then
+        multiDestruct({'e13987','e5b847'})
+    else
+        if FLAGS.USE_VASSALS or FLAGS.USE_NOBLES then
+            multiDestruct({'e5b847'})
+        else
+            multiDestruct({'e13987','ee770f','b36ef5',})
+        end
+    end
+
+    setupTemple()
+    setupActionWheel()
+
+    if PLAYER_COUNT~=4 then
+        filterWorkerBag()
+    end
+
+    dealWorkers()
+
+    --Newcomers
+    if FLAGS.USE_NOBLES then
+        getObjectFromGUID('d9f9a0').setPositionSmooth({-15.75, 1.74, -3.89})
+    end
+
+    --Refill village
+    refillVillage()
+
+    --Refill nomads
+    refillNomads()
+
+    --2p: Block spaces
+    if PLAYER_COUNT <= 2 then
+        placeBlockers()
+    end
+
+    prepDecks()
+
+    --Building, palace display
+    Wait.time(refillBuildings, 1)
+
+    --if vassals, setup nation tiles
+    if FLAGS.USE_VASSALS then
+        setupVassals()
+    end
+
+    --children promo
+    if FLAGS.USE_CHILDREN then
+        getObjectFromGUID('dab29e').setPositionSmooth({-17.35, 1.32, -6.05})
+        getObjectFromGUID('4994c8').setPositionSmooth({-16.68, 1.32, -6.05})
+        getObjectFromGUID('828d60').setPositionSmooth({-17.70, 1.32, -6.48})
+        getObjectFromGUID('ba6ff1').setPositionSmooth({-17.03, 1.32, -6.48})
+        getObjectFromGUID('939f74').setPositionSmooth({-16.37, 1.32, -6.48})
+    end
+
+    if PLAYER_COUNT == 1 then
+        setupSolo()
+
+        local n = 1
+        broadcastToAll("See chat for remaining setup.")
+
+        printToAll(n .. "You are the starting player.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Select one of the starting Weavings above the board. Pachamama has already taken one at random.")
+        n = n+1 printToAll("")
+
+        if FLAGS.USE_NOBLES then
+            printToAll(n .. ") Deal yourself Palace Building, which starts in play for free.")
+            n = n+1 printToAll("")
+        end
+
+        printToAll(n .. ") Deal yourself 8 God cards.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Select 3 cards to keep and 5 cards to discard.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Gain the benefits listed on the 5 cards you discarded. Do not refill the Building Market, Nomads, or Weavings deck until you are finished.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Shuffle the discarded God cards into the deck.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Place the components of the color you are not playing into Pachamama's supply, including the 2 starting stone.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Place your High Priest, then roll the die to place Pachamama's High Priest. Place it a number of spaces clockwise from yours equal to the roll.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Pachamama places a free Steps in the section where her High Priest starts. She does not gain any food/VP for this.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Place Personality tokens onto slots A and B on Pachamama's board for a normal difficulty game. See expansion rulebook page 15 for other suggestions.")
+        n = n+1 printToAll("")
+    else
+        --start player
+        local sp = seatedPlayers[math.random(1,#seatedPlayers)]
+
+        local n = 1
+        broadcastToAll("See chat for remaining setup.")
+
+        printToAll(n .. ") " .. sp .. " is the starting player.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") In turn order, each player selects one of the starting Weavings above the board.")
+        n = n+1 printToAll("")
+
+        if FLAGS.USE_NOBLES then
+            printToAll(n .. ") Deal a Palace Building to each player, which starts in play for free.")
+            n = n+1 printToAll("")
+        end
+
+        printToAll(n .. ") Deal 8 God cards to each player.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Simultaneously, each player selects 3 cards to keep and 5 cards to discard.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") In reverse turn order, each player gains the benefits listed on the 5 cards they discarded. Do not refill the Building Market, Nomads, or Weavings deck until all players have gone.")
+        n = n+1 printToAll("")
+
+        printToAll(n .. ") Shuffle the discarded God cards into the deck.")
+        n = n+1 printToAll("")
+    end
+
+    createRefillButtons()
+    --save player count
+    getObjectFromGUID('02d3b0').setGMNotes(PLAYER_COUNT)
+end
+
+function setupSolo()
+    local pos = nil
+    if SOLO_COLOR == 'Orange' or SOLO_COLOR=='White' then
+        pos = Vector({-52.00, 0.98, -20.00})
+    else
+        pos = Vector({52.00, 0.98, -20.00})
+    end
+
+    if getObjectFromGUID('6beabe') then --base
+        shiftBoard(getObjectFromGUID('6beabe'),getObjectFromGUID('e5b847'),pos)
+    else --expansion
+        shiftBoard(getObjectFromGUID('2e0586'),getObjectFromGUID('e13987'),pos)
+    end
+
+    --give random starting weaving
+    local t = {
+        getObjectFromGUID('301498'),
+        getObjectFromGUID('55f98a'),
+        getObjectFromGUID('0c36bd'),
+        getObjectFromGUID('99a18b'),
+    }
+    t[math.random(1,4)].setPositionSmooth(pos+Vector(0,0,-8))
+    -- 1 army card
+    getObjectFromGUID('280e15').takeObject({position=pos+Vector(-4,0,-8)})
+    --give random facedown production building
+    getObjectFromGUID('f23249').takeObject({position=pos+Vector(4,0,-8)})
+    if FLAGS.USE_NOBLES then
+        getObjectFromGUID('c6fd72').takeObject({position=pos+Vector(5.2,0,8.8),rotation={0,180,0}})
+    end
+    -- god cards
+    local posTable = {
+        Vector(-6.32,0,7.94),
+        Vector(-3.77,0,7.94),
+        Vector(-1.27,0,7.94),
+        Vector(1.25,0,7.94),
+    }
+    local d = getObjectFromGUID('242514')
+    for _,offset in ipairs(posTable) do
+        local o = d.takeObject({rotation={0,180,0}})
+        o.setPosition(pos+offset)
+    end
+
+
+    --broadcast:
+        --bits
+        --palace
+        --priest
+        --steps
+        --personality tiles
+end
+
+function prepDecks()
+    local passiveDeck = getObjectFromGUID('140233')
+    local prodDeck = getObjectFromGUID('f23249')
+    local godDeck = getObjectFromGUID('242514')
+    local armyDeck = getObjectFromGUID('280e15')
+    local weaveDeck = getObjectFromGUID('2f2c8a')
+
+    if FLAGS.USE_NOBLES then
+        passiveDeck.putObject(getObjectFromGUID('29aac9'))
+        godDeck.putObject(getObjectFromGUID('649f76'))
+
+        local palaceDeck = getObjectFromGUID('c6fd72')
+        palaceDeck.shuffle()
+        palaceDeck.setPosition({9.21, 1.07, -23.67})
+    end
+
+    if FLAGS.USE_VASSALS then
+        passiveDeck.putObject(getObjectFromGUID('b8fc11'))
+    end
+
+    if FLAGS.USE_NEW_BUILDINGS then
+        passiveDeck.putObject(getObjectFromGUID('ded6af'))
+        prodDeck.putObject(getObjectFromGUID('fe103d'))
+    end
+
+    if PLAYER_COUNT > 2 then
+        getObjectFromGUID('f7a761').destruct()
+        weaveDeck.putObject(getObjectFromGUID('adabec'))
+    else
+        getObjectFromGUID('adabec').destruct()
+    end
+
+    if PLAYER_COUNT > 3 then
+        getObjectFromGUID('c7161b').destruct()
+        weaveDeck.putObject(getObjectFromGUID('5f7bb5'))
+    else
+        getObjectFromGUID('5f7bb5').destruct()
+    end
+
+    passiveDeck.shuffle()
+    prodDeck.shuffle()
+    godDeck.shuffle()
+    armyDeck.shuffle()
+    weaveDeck.shuffle()
+
+    weaveDeck.takeObject({position={-2.21, 1.19, -19.85},rotation={0.00, 180.00, 0.00}})
+end
+
+function setupVassals()
+    local b = getObjectFromGUID('38e0f3')
+    b.shuffle()
+
+    local posTable = {
+        Vector({-13.76, 1.08, 13.16}),
+        Vector({-13.76, 1.08, -13.25}),
+        Vector({13.69, 1.08, 13.16}),
+        Vector({13.69, 1.08, -13.34}),
+    }
+
+    if PLAYER_COUNT==1 then
+        local boardPos = nil
+        if SOLO_COLOR == 'Orange' or SOLO_COLOR=='White' then
+            boardPos = Vector({-52.00, 0.98, -20.00})
+        else
+            boardPos = Vector({52.00, 0.98, -20.00})
+        end
+
+        local cb = getObjectFromGUID('198674')
+        local offsetTable = {
+            Vector(-9.75,0,3.8),
+            Vector(-9.75,0,-4),
+            Vector(9.75,0,3.8),
+            Vector(9.75,0,-4),
+        }
+
+        for i,pos in ipairs(posTable) do
+            local o = b.takeObject({position=pos})
+            o.setLock(true)
+            o.setRotation({0,180,0})
+            local str = o.getGMNotes()
+            o = takeByGMNotes(cb,str,{position=boardPos+offsetTable[i]})
+            o.setLock(true)
+            o.setRotation({0,180,0})
+        end
+
+        cb.destruct()
+    else
+        for _,pos in ipairs(posTable) do
+            local o = b.takeObject({position=pos})
+            o.setLock(true)
+            o.setRotation({0,180,0})
+        end
+    end
+
+    b.destruct()
+end
+
+function placeBlockers()
+    local bag = getObjectFromGUID('f84396')
+    local posTable = {
+        Vector({-5.43, 1.49, -3.09}),
+        Vector({-3.59, 1.49, 1.13}),
+        Vector({1.30, 1.49, 2.82}),
+        Vector({5.46, 1.49, -3.08}),
+        Vector({-2.85, 1.49, -7.22}),
+    }
+    for _,pos in ipairs(posTable) do
+        bag.takeObject({position=pos})
+    end
+end
+
+function setupActionWheel()
+    --adjust rejuvenate to include nobles
+    if FLAGS.USE_NOBLES then
+        getObjectFromGUID('7883db').setName("All players may flip Production Buildings, Army cards, and Nobles face up, paying 1 corn for each of them. Active player may pay potatoes instead and may flip 1 item for free.")
+    end
+
+    local board = getObjectFromGUID('8b8063')
+    local tips = {
+        getObjectFromGUID('63df23'),
+        getObjectFromGUID('003fae'),
+        getObjectFromGUID('1a090e'),
+        getObjectFromGUID('d9c5b2'),
+        getObjectFromGUID('7883db'),
+    }
+
+    local oldPos = board.getPosition()
+
+    local t = {
+        {Vector({0.00, 178.00, 0.00}),Vector({-0.04, 1.18, -1.28}), 0},
+        {Vector({0.00, 250.00, 0.00}),Vector({0.11, 1.18, -1.28}), 1},
+        {Vector({0.00, 322.00, 0.00}),Vector({0.15, 1.18, -1.49}), 2},
+        {Vector({0.00, 34.00, 0.00}),Vector({0.01, 1.18, -1.54}), 3},
+        {Vector({0.00, 106.00, 0.00}),Vector({-0.12, 1.18, -1.49}), 4},
+    }
+    local data = t[math.random(1,5)]
+    board.setRotation(data[1])
+    board.setPosition(data[2])
+
+    for _,tip in ipairs(tips) do
+        local offset = tip.getPosition()-oldPos
+        offset:rotateOver('y',72*data[3])
+        tip.setPosition(data[2]+offset)
+        local rot = tip.getRotation()
+        rot.y = rot.y + 72*data[3]
+        tip.setRotation(rot)
+    end
+
+end
+
+function setupTemple()
+    if FLAGS.USE_TEMPLE_BASE then
+        --delete other temples
+        multiDestruct({'893323','99e246'})
+    elseif FLAGS.USE_TEMPLE_A then
+        multiDestruct({'99e246'})
+        shiftTemple('893323')
+    elseif FLAGS.USE_TEMPLE_B then
+        multiDestruct({'893323',})
+        shiftTemple('99e246')
+    end
+end
+
+function shiftTemple(g)
+    local zone = getObjectFromGUID(g)
+    local board = nil
+    if g == '893323' then
+        board = getObjectFromGUID('238c44')
+    else
+        board = getObjectFromGUID('518c03')
+    end
+    local objs = zone.getObjects()
+
+    local destPos = Vector({20.02, 1.13, -5.36})
+    local boardPos = board.getPosition()
+
+    board.setPositionSmooth(destPos)
+    for _,obj in ipairs(objs) do
+        if obj~=board then
+            local offset = obj.getPosition()-boardPos
+            obj.setPosition(destPos+offset)
+        end
+    end
+end

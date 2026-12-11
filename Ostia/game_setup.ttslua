@@ -1,0 +1,441 @@
+-- Ostia - game setup, run by StartGame in ui_manager once the setup UI is removed.
+
+-- Coroutine wait helper, in real (game) seconds. Must be called from inside a coroutine.
+local function wait(seconds)
+	local finish = Time.time + seconds
+	repeat
+		coroutine.yield(0)
+	until Time.time >= finish
+end
+
+local function contains(list, value)
+	for _, v in ipairs(list) do
+		if v == value then
+			return true
+		end
+	end
+	return false
+end
+
+local function isContainer(obj)
+	return obj.type == "Deck" or obj.type == "Bag" or obj.type == "Infinite"
+end
+
+-- Player colours ------------------------------------------------------------
+
+-- Board colours (PLAYER_COLORS) that have someone seated, in table order.
+local function seatedBoardColors()
+	local seated = getSeatedPlayers()
+	local colors = {}
+	for _, color in ipairs(PLAYER_COLORS) do
+		if contains(seated, color) then
+			table.insert(colors, color)
+		end
+	end
+	return colors
+end
+
+-- Decide which colours take part in the game. Normally the seated board
+-- colours, which must match the chosen player count. With force set, start
+-- anyway: seated colours first, then free board colours, up to playerCount.
+-- Returns the colours, or nil and a message explaining the problem.
+function choosePlayerColors(force)
+	local seated = seatedBoardColors()
+	if #seated == playerCount then
+		return seated
+	end
+
+	if not force then
+		return nil, playerCount .. " players selected, but " .. #seated .. " seated at "
+			.. table.concat(PLAYER_COLORS, "/") .. ". Seat the players, change the count,"
+			.. " or right-click Start to begin anyway."
+	end
+
+	local colors = {}
+	for i = 1, math.min(#seated, playerCount) do
+		table.insert(colors, seated[i])
+	end
+	for _, color in ipairs(PLAYER_COLORS) do
+		if #colors >= playerCount then
+			break
+		end
+		if not contains(colors, color) then
+			table.insert(colors, color)
+		end
+	end
+
+	-- Keep table order so turn order follows the seats.
+	local ordered = {}
+	for _, color in ipairs(PLAYER_COLORS) do
+		if contains(colors, color) then
+			table.insert(ordered, color)
+		end
+	end
+	return ordered
+end
+
+-- Players seated at a colour with no board get nothing dealt; tell everyone.
+function warnAboutPlayersWithoutBoards()
+	for _, color in ipairs(getSeatedPlayers()) do
+		if not PLAYER_BOARDS[color] and color ~= "Black" then
+			local name = Player[color] and Player[color].steam_name or color
+			broadcastToAll(name .. " is seated at " .. color .. ", which has no player board."
+				.. " Switch to " .. table.concat(PLAYER_COLORS, "/") .. " to play.", WARNING_COLOR)
+		end
+	end
+end
+
+-- Pre-flight check ------------------------------------------------------------
+
+-- Every object setup will use with the current options, as { guid, label }.
+local function requiredSetupObjects(colors)
+	local required = {
+		{ MAIN_BOARD_GUID, "Main board" },
+		{ INITIAL_TRADE_PORTS_GUID, "Initial trading ports" },
+		{ NORMAL_TRADE_PORTS_GUID, "Normal trading ports" },
+		{ TRANSIT_TILES_BAG_GUID, "Transit tiles bag" },
+		{ DESTINATION_TILES_BAG_GUID, "Destination tiles bag" },
+		{ DISCOVERY_TILES_BAG_GUID, "Discovery tiles bag" },
+		{ ORDER_CARDS_DECK, "Order cards deck" },
+		{ AMPHORA_MAIN_BAG_GUID, "Amphora main bag" },
+		{ AMPHORA_EXTRA_BAG_GUID, "Amphora extra bag" },
+		{ INITIAL_PLACEMENT_CARDS, "Initial placement cards" },
+	}
+
+	if usePatronus then
+		table.insert(required, { SUPPORT_TILES_BAG, "Support tiles bag" })
+	else
+		table.insert(required, { RESOURCE_CUBE_BAG, "Resource cube bag" })
+		for _, color in ipairs(colors) do
+			table.insert(required, { PLAYER_BOARDS[color], color .. " player board" })
+		end
+	end
+
+	if useMerchant then
+		table.insert(required, { PERSONAL_HONOR_DECK, "Personal honor deck" })
+	end
+
+	if usePirate then
+		table.insert(required, { EVENT_DECK_GUID, "Event deck" })
+		table.insert(required, { OSTIA_CITY_GUID, "Ostia city board" })
+		table.insert(required, { OSTIA_CITY_DECK_GUID, "Ostia city deck" })
+		table.insert(required, { CHEST_BOARD_GUID, "Chest board" })
+		table.insert(required, { CHEST_BAG_GUID, "Chest bag" })
+		table.insert(required, { SUPPORTER_TILES, "Supporter tiles" })
+		table.insert(required, { HOMECITY_TILES, "Homecity tiles" })
+	end
+
+	return required
+end
+
+-- Returns a description of each required object that can't be found.
+function findMissingSetupObjects(colors)
+	local missing = {}
+	for _, entry in ipairs(requiredSetupObjects(colors)) do
+		if not getObjectFromGUID(entry[1]) then
+			table.insert(missing, entry[2] .. " (GUID " .. entry[1] .. ")")
+		end
+	end
+	return missing
+end
+
+-- Taking objects --------------------------------------------------------------
+
+-- Take one object out of source and send it to params.position / params.rotation.
+-- Returns what to take from next time: usually source itself, but when a deck is
+-- drawn down to one card TTS destroys the deck and leaves that card behind
+-- (source.remainder), which then becomes the source. Returns nil once empty.
+local function takeNext(source, params)
+	if source == nil or source.isDestroyed() then
+		return nil
+	end
+
+	if not isContainer(source) then
+		-- A lone card or tile left over from a deck: move it directly.
+		source.setPositionSmooth(params.position, false, false)
+		source.setRotationSmooth(params.rotation, false, false)
+		if params.callback_function then
+			params.callback_function(source)
+		end
+		return nil
+	end
+
+	if source.type ~= "Infinite" and source.getQuantity() == 0 then
+		return nil
+	end
+
+	source.takeObject(params)
+
+	if source.remainder then
+		return source.remainder
+	end
+	return source
+end
+
+local function getSnapPointsWithTag(snapPoints, tag)
+	local matches = {}
+	for _, snap in ipairs(snapPoints) do
+		if snap.tags and contains(snap.tags, tag) then
+			table.insert(matches, snap)
+		end
+	end
+	return matches
+end
+
+-- Deal from source onto every snap point carrying tag. Snap positions are local
+-- to options.board (a GUID, default the main board) unless options.world is set,
+-- for snap points attached to the game world (Global.getSnapPoints).
+-- Options: board, world, minPlayers, lock, rotation.
+-- Returns the source to keep dealing from (see takeNext).
+local function dealOntoSnapPoints(source, tag, options)
+	options = options or {}
+
+	if options.minPlayers and playerCount < options.minPlayers then
+		return source
+	end
+
+	local board, snapPoints
+	if options.world then
+		snapPoints = Global.getSnapPoints()
+	else
+		board = getObjectFromGUID(options.board or MAIN_BOARD_GUID)
+		snapPoints = board.getSnapPoints()
+	end
+
+	if source and not source.isDestroyed() and isContainer(source) then
+		source.shuffle()
+	end
+
+	for _, snap in ipairs(getSnapPointsWithTag(snapPoints, tag)) do
+		if source == nil then
+			printToAll("Setup: ran out of objects for the \"" .. tag .. "\" spaces.", WARNING_COLOR)
+			break
+		end
+
+		local p = snap.position
+		local position = { p.x, p.y + 0.1, p.z }
+		if board then
+			position = board.positionToWorld(position)
+		end
+
+		source = takeNext(source, {
+			position = position,
+			rotation = options.rotation or { 0, 180, 0 },
+			smooth = true,
+			callback_function = function(obj)
+				if obj and options.lock then
+					obj.setLock(true)
+				end
+			end
+		})
+
+		wait(0.1)
+	end
+
+	return source
+end
+
+-- Setup steps -----------------------------------------------------------------
+
+-- Fill the trading ports, transit, destination and discovery tiles, order cards
+-- and the Pirate expansion boards.
+function fillTradingPorts()
+	dealOntoSnapPoints(getObjectFromGUID(INITIAL_TRADE_PORTS_GUID), "InitialTradingPort", { lock = true })
+	dealOntoSnapPoints(getObjectFromGUID(NORMAL_TRADE_PORTS_GUID), "NormalTradingPort", { lock = true })
+	dealOntoSnapPoints(getObjectFromGUID(TRANSIT_TILES_BAG_GUID), "TransitTiles")
+	dealOntoSnapPoints(getObjectFromGUID(DESTINATION_TILES_BAG_GUID), "Destination", { lock = true })
+
+	-- Discovery tiles: only when that many players are in the game.
+	local discovery = getObjectFromGUID(DISCOVERY_TILES_BAG_GUID)
+	discovery = dealOntoSnapPoints(discovery, "Discovery2P", { minPlayers = 2 })
+	discovery = dealOntoSnapPoints(discovery, "Discovery3P", { minPlayers = 3 })
+	dealOntoSnapPoints(discovery, "Discovery4P", { minPlayers = 4 })
+
+	-- Order cards: deal onto the OrderCards world snap points.
+	dealOntoSnapPoints(getObjectFromGUID(ORDER_CARDS_DECK), "OrderCards", { world = true, rotation = { 0, -90, 0 } })
+
+	-- Event cards and Ostia-city board, only when the Pirate expansion is on.
+	if usePirate then
+		local sideways = { 0, 90, 0 }
+
+		dealOntoSnapPoints(getObjectFromGUID(EVENT_DECK_GUID), "EventTile", { board = CHEST_BOARD_GUID, rotation = sideways })
+
+		local city = getObjectFromGUID(OSTIA_CITY_DECK_GUID)
+		city = dealOntoSnapPoints(city, "OstiaBoard2P", { minPlayers = 2, board = OSTIA_CITY_GUID, rotation = sideways })
+		city = dealOntoSnapPoints(city, "OstiaBoard3P", { minPlayers = 3, board = OSTIA_CITY_GUID, rotation = sideways })
+		dealOntoSnapPoints(city, "OstiaBoard4P", { minPlayers = 4, board = OSTIA_CITY_GUID, rotation = sideways })
+
+		-- Chest tiles: only when that many players are in the game.
+		local chest = getObjectFromGUID(CHEST_BAG_GUID)
+		chest = dealOntoSnapPoints(chest, "Chest3P", { minPlayers = 3, board = CHEST_BOARD_GUID, rotation = sideways })
+		dealOntoSnapPoints(chest, "Chest4P", { minPlayers = 4, board = CHEST_BOARD_GUID, rotation = sideways })
+	end
+
+	return 1
+end
+
+-- Move 7 amphora tokens per missing player from the main bag to the extra bag.
+function transferAmphoraTokens()
+	local missingPlayers = #PLAYER_COLORS - playerCount
+	if missingPlayers <= 0 then
+		return
+	end
+
+	local mainBag = getObjectFromGUID(AMPHORA_MAIN_BAG_GUID)
+	local extraBag = getObjectFromGUID(AMPHORA_EXTRA_BAG_GUID)
+
+	for _ = 1, missingPlayers * AMPHORA_TOKENS_PER_PLAYER do
+		if mainBag.getQuantity() == 0 then
+			printToAll("Setup: the amphora bag ran out before all spare tokens were moved.", WARNING_COLOR)
+			return
+		end
+		extraBag.putObject(mainBag.takeObject({}))
+	end
+end
+
+-- Remove all objects with "Pirate ship" in their name.
+function removePirateShips()
+	for _, obj in ipairs(getAllObjects()) do
+		local name = obj.getName()
+		if name and name:lower():find("pirate ship", 1, true) then
+			obj.destruct()
+		end
+	end
+end
+
+-- Place starting resource cubes on each player's board (Patronus off).
+function placeStartingResources()
+	local bag = getObjectFromGUID(RESOURCE_CUBE_BAG)
+
+	for _, color in ipairs(activeColors) do
+		local board = getObjectFromGUID(PLAYER_BOARDS[color])
+
+		for _, angle in ipairs(STARTING_CUBE_ANGLES) do
+			local rad = math.rad(-angle)
+
+			local ox = STARTING_CUBE_RADIUS * math.sin(rad)
+			local oz = -STARTING_CUBE_RADIUS * math.cos(rad)
+
+			for _ = 1, STARTING_CUBES_PER_ANGLE do
+				local jitterX = (math.random() - 0.5) * STARTING_CUBE_SCATTER
+				local jitterZ = (math.random() - 0.5) * STARTING_CUBE_SCATTER
+				bag.takeObject({
+					position = board.positionToWorld({ ox + 0.55 + jitterX, 1, oz + jitterZ }),
+					smooth = true
+				})
+			end
+		end
+	end
+end
+
+-- Deal support tiles to each player (Patronus on).
+function dealSupportTiles()
+	local bag = getObjectFromGUID(SUPPORT_TILES_BAG)
+	bag.shuffle()
+
+	for _, color in ipairs(activeColors) do
+		bag.deal(SUPPORT_TILES_PER_PLAYER, color)
+	end
+end
+
+local function shuffleIfPresent(guid)
+	local obj = getObjectFromGUID(guid)
+	if obj and isContainer(obj) then
+		obj.shuffle()
+	end
+end
+
+-- Announce the setup steps that apply to the chosen expansions.
+function announceSetupSteps()
+	local patronusColor = "00BFFF"
+	local merchantColor = "FFD700"
+	local pirateColor = "FF6347"
+
+	local steps = {
+		{ "Resolve your Initial Placement Card" },
+		{ "In reverse turn order place your disc on an Initial Trading Port" },
+	}
+
+	if usePatronus then
+		table.insert(steps, { "Draft the Support Tiles (Pass left)", patronusColor })
+		table.insert(steps, { "Activate 4 out of 5 Support Tiles", patronusColor })
+	end
+
+	if useMerchant then
+		table.insert(steps, { "Reveal a number of Personal honor cards equal to the number of players plus one more", merchantColor })
+		table.insert(steps, { "In reverse turn order pick 1 Personal honor card", merchantColor })
+	end
+
+	if usePirate then
+		table.insert(steps, { "Draw 2 Supporter tiles and 2 Homecity tiles", pirateColor })
+		table.insert(steps, { "Pick 1 Supporter tile and 1 Homecity tile", pirateColor })
+	end
+
+	broadcastToAll("Read chat for further setup. Have fun!")
+
+	printToAll("Playing: " .. table.concat(activeColors, ", "))
+	for i, step in ipairs(steps) do
+		local line = i .. ". " .. step[1]
+		if step[2] then
+			line = "[" .. step[2] .. "]" .. line .. "[-]"
+		end
+		printToAll(line)
+	end
+end
+
+function setupGame()
+	announceSetupSteps()
+
+	shuffleIfPresent(PERSONAL_HONOR_DECK)
+	shuffleIfPresent(SUPPORTER_TILES)
+	shuffleIfPresent(HOMECITY_TILES)
+
+	transferAmphoraTokens()
+
+	if not usePirate then
+		removePirateShips()
+	end
+
+	if usePatronus then
+		dealSupportTiles()
+	else
+		placeStartingResources()
+	end
+
+	startLuaCoroutine(Global, "fillTradingPorts")
+	startLuaCoroutine(Global, "dealInitialPlacementCards")
+end
+
+-- Deal one initial placement card to each player, after a short pause so it is
+-- separated from the support tiles dealt above.
+function dealInitialPlacementCards()
+	wait(0.5)
+
+	local source = getObjectFromGUID(INITIAL_PLACEMENT_CARDS)
+	if source and isContainer(source) then
+		source.shuffle()
+	end
+
+	for _, color in ipairs(activeColors) do
+		if source == nil or source.isDestroyed() then
+			printToAll("Setup: ran out of initial placement cards.", WARNING_COLOR)
+			break
+		end
+
+		if isContainer(source) then
+			source.deal(1, color)
+			source = source.remainder or source
+		else
+			-- Last card left over from the deck: move it into the hand ourselves,
+			-- since deal only works on containers.
+			local hand = Player[color].getHandTransform()
+			if hand then
+				source.setRotation(hand.rotation)
+				source.setPositionSmooth(hand.position, false, false)
+			end
+			source = nil
+		end
+	end
+
+	return 1
+end

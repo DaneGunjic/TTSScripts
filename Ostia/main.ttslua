@@ -1,0 +1,34 @@
+#include !\Ostia\constants.ttslua
+#include !\Ostia\ui_manager.ttslua
+#include !\Ostia\game_setup.ttslua
+
+function onSave()
+	return JSON.encode({
+		gameStarted = gameStarted,
+		playerCount = playerCount,
+		activeColors = activeColors,
+		usePatronus = usePatronus,
+		useMerchant = useMerchant,
+		usePirate = usePirate,
+	})
+end
+
+function onLoad(savedData)
+	if savedData and savedData ~= '' then
+		local data = JSON.decode(savedData)
+		if data then
+			gameStarted = data.gameStarted or false
+			playerCount = data.playerCount or playerCount
+			activeColors = data.activeColors or activeColors
+			usePatronus = data.usePatronus or false
+			useMerchant = data.useMerchant or false
+			usePirate = data.usePirate or false
+		end
+	end
+
+	-- Once setup has run, the setup buttons must not come back: pressing Start
+	-- again would deal everything a second time.
+	if not gameStarted then
+		createSetupButtons()
+	end
+end

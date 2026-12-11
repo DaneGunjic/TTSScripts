@@ -1,0 +1,67 @@
+-- Game State
+gameStarted = false
+playerCount = 2
+
+-- Colours taking part in the game, fixed when Start is pressed (see choosePlayerColors).
+activeColors = {}
+
+-- Expansions
+usePatronus = false
+useMerchant = false
+usePirate = false
+
+-- Players
+PLAYER_COLORS = { 'White', 'Pink', 'Orange', 'Blue' }
+MIN_PLAYERS = 2
+
+-- Object GUIDs
+TABLE_GUID = '4ee1f2'
+MAIN_BOARD_GUID = '14922c'
+OSTIA_CITY_GUID = 'bd625c'
+OSTIA_CITY_DECK_GUID = '989e14'
+CHEST_BOARD_GUID = 'c6a830'
+EVENT_DECK_GUID = '3fd3c2'
+DESTINATION_TILES_BAG_GUID = '541acc'
+TRANSIT_TILES_BAG_GUID = 'd59622'
+DISCOVERY_TILES_BAG_GUID = '90725c'
+INITIAL_TRADE_PORTS_GUID = 'ec8e76'
+NORMAL_TRADE_PORTS_GUID = 'da65de'
+CHEST_BAG_GUID = '23bd10'
+AMPHORA_MAIN_BAG_GUID = 'a9a96f'
+AMPHORA_EXTRA_BAG_GUID = '4757df'
+INITIAL_PLACEMENT_CARDS = 'c0762c'
+AMPHORA_TOKENS_PER_PLAYER = 7
+SUPPORT_TILES_BAG = 'bf6a59'
+SUPPORT_TILES_PER_PLAYER = 5
+ORDER_CARDS_DECK = '779fb6'
+PERSONAL_HONOR_DECK = '6e95d2'
+SUPPORTER_TILES = 'a46248'
+HOMECITY_TILES = '03ae1d'
+
+PLAYER_BLUE_BOARD = 'dc1b61'
+PLAYER_ORANGE_BOARD = 'f99905'
+PLAYER_PINK_BOARD = '3e4ade'
+PLAYER_WHITE_BOARD = 'd7daf1'
+
+-- Player board by player colour
+PLAYER_BOARDS = {
+	White = PLAYER_WHITE_BOARD,
+	Pink = PLAYER_PINK_BOARD,
+	Orange = PLAYER_ORANGE_BOARD,
+	Blue = PLAYER_BLUE_BOARD,
+}
+
+RESOURCE_CUBE_BAG = '32f50c'
+
+-- Starting resource cubes, placed on each player board when Patronus is off.
+STARTING_CUBE_ANGLES = { 30, 90, 150, 210, 270 }
+STARTING_CUBES_PER_ANGLE = 2
+STARTING_CUBE_RADIUS = 0.9
+STARTING_CUBE_SCATTER = 0.2
+
+-- Toggle button colors
+TOGGLE_ON_COLOR = { 0, 1, 0, 1 }
+TOGGLE_OFF_COLOR = { 1, 0, 0, 1 }
+
+-- Message colours
+WARNING_COLOR = { 1, 0.4, 0.4 }
