@@ -1,0 +1,29 @@
+-- Global runtime state, flags, and shared data for the Nucleum project.
+
+-- Debug logging toggle (see printLog in utils.ttslua).
+isDebug = false
+
+-- Runtime state for the refill/restock and end-game systems.
+-- (Refill logic lives in game_setup.ttslua; end-game logic lives in end_game.ttslua.)
+game_started = false
+refilling_contracts = false
+refilling_action_tiles = false
+scoring_in_progress = false
+kings_day_count = 0
+eg_is_triggered = false
+eg_triggers = { action_tiles = false, contracts = false, kingsday = false, vp = false, tech = false }
+nucleum_placement_triggered = { false, false, false }
+player_VP = { Yellow = 0, Blue = 0, Red = 0, Teal = 0 }
+
+-- Setup cards that are still available to be drawn (cards 1-13).
+remainsetupcard = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"}
+
+-- Expansion / module toggles, flipped by the setup screen buttons.
+FLAGS = {
+    --base options
+    ['USE_SHUFFLE'] = false,
+    ['USE_FRAGMENT'] = false,
+    ['USE_AUSTRALIA'] = false,
+    ['USE_COP'] = false,
+    --[''] = false,
+}

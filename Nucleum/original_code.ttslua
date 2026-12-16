@@ -1,0 +1,4099 @@
+DEBUG_MODE = false
+
+-- List
+local list = {}
+
+list.ArrayList = {}
+list.ArrayList.__index = list.ArrayList
+
+function list.ArrayList.create()
+    local s = {}
+    setmetatable(s, list.ArrayList)
+
+    s.a = { nil }
+    s.aLen = 1
+    s.N = 0
+    return s
+end
+
+function list.ArrayList.createWith(a, aLen, N)
+    local s = {}
+    setmetatable(s, list.ArrayList)
+
+    s.a = a
+    s.aLen = aLen
+    s.N = N
+    return s
+end
+
+function list.create()
+    return list.ArrayList.create()
+end
+
+function list.createWith(a, aLen, N)
+    return list.ArrayList.createWith(a, aLen, N)
+end
+
+function list.ArrayList:makeCopy()
+    local temp = {}
+    for key, val in pairs(self.a) do
+        temp[key] = val
+    end
+    return list.ArrayList.createWith(temp, self.aLen, self.N)
+end
+
+function list.ArrayList:add(value)
+    self.a[self.N] = value
+    self.N = self.N + 1
+    if self.N == self.aLen then
+        self:resize(self.aLen * 2)
+    end
+end
+
+function list.ArrayList:set(index, value)
+    self.a[index] = value
+end
+
+function list.ArrayList:get(index)
+    local temp = self.a[index]
+    return temp
+end
+
+function list.ArrayList:removeAt(index)
+    if index == self.N - 1 then
+        self.N = self.N - 1
+        return
+    end
+    for i = index + 1, self.N - 1 do
+        self.a[i - 1] = self.a[i]
+    end
+    self.N = self.N - 1
+    if self.N == math.floor(self.aLen / 4) then
+        self:resize(math.floor(self.aLen / 2))
+    end
+end
+
+function list.ArrayList:indexOf(value)
+    if self.N == 0 then
+        return -1
+    end
+    for i = 0, self.N - 1 do
+        if self.a[i] == value then
+            return i
+        end
+    end
+    return -1
+end
+
+function list.ArrayList:contains(value)
+    return self:indexOf(value) ~= -1
+end
+
+function list.ArrayList:remove(value)
+    local index = self:indexOf(value)
+    self:removeAt(index)
+end
+
+function list.ArrayList:resize(newSize)
+    local temp = {}
+    for i = 0, (newSize - 1) do
+        temp[i] = self.a[i]
+    end
+
+    self.a = temp
+    self.aLen = newSize
+end
+
+function list.ArrayList:size()
+    return self.N
+end
+
+function list.ArrayList:isEmpty()
+    return self.N == 0
+end
+
+function list.ArrayList:enumerate()
+    local temp = {}
+    for i = 0, (self.N - 1) do
+        temp[i] = self.a[i]
+    end
+    return temp
+end
+
+function list.ArrayList:isSortedAscendingly(comparator)
+    for i = 0, (self:size() - 2) do
+        if comparator(a:get(i), a:get(i + 1)) > 0 then
+            return false
+        end
+    end
+    return true
+end
+
+function list.ArrayList:isSortedDescendingly(comparator)
+    for i = 0, (self:size() - 2) do
+        if comparator(a:get(i), a:get(i + 1)) < 0 then
+            return false
+        end
+    end
+    return true
+end
+
+-- Graph
+local graph = {}
+
+graph.__index = graph
+
+graph.Edge = {}
+graph.Edge.__index = graph.Edge
+
+function graph.Edge.create(v, w, weight)
+    local s = {}
+    setmetatable(s, graph.Edge)
+
+    if weight == nil then
+        weight = 1.0
+    end
+
+    s.v = v
+    s.w = w
+    s.weight = weight
+
+    return s
+end
+
+function graph.Edge:from()
+    return self.v
+end
+
+function graph.Edge:to()
+    return self.w;
+end
+
+function graph.Edge:either()
+    return self.v
+end
+
+function graph.Edge:other(x)
+    if x == self.v then
+        return self.w
+    else
+        return self.v
+    end
+end
+
+function graph.create(V, directed)
+    local g = {}
+    setmetatable(g, graph)
+
+    if directed == nil then
+        directed = false
+    end
+
+    g.vertexList = list.create()
+    g.adjList = {}
+    for v = 0, V - 1 do
+        g.vertexList:add(v)
+        g.adjList[v] = list.create()
+    end
+    g.directed = directed
+
+    return g
+end
+
+function graph:vertexCount()
+    return self.vertexList:size()
+end
+
+function graph:vertices()
+    return self.vertexList
+end
+
+function graph.createFromVertexList(vertices, directed)
+    local g = {}
+    setmetatable(g, graph)
+
+    if directed == nil then
+        directed = false
+    end
+
+    g.vertexList = vertices
+    g.adjList = {}
+    for i = 0, g.vertexList:size() - 1 do
+        local v = g.vertexList:get(i)
+        g.adjList[v] = list.create()
+    end
+    g.directed = directed
+
+    return g
+end
+
+function graph:addVertexIfNotExists(v)
+    if self.vertexList:contains(v) then
+        return false
+    else
+        self.vertexList:add(v)
+        self.adjList[v] = list.create()
+        return true
+    end
+end
+
+function graph:removeVertex(v)
+    if self.vertexList:contains(v) then
+        self.vertexList:remove(v)
+        self.adjList[v] = nil
+        for i = 0, self.vertexList:size() - 1 do
+            local w = self.vertexList:get(i)
+            local adj_w = self.adjList[w]
+            for k = 0, adj_w:size() - 1 do
+                local e = adj_w:get(k)
+                if e:other(w) == v then
+                    adj_w:removeAt(k)
+                    break
+                end
+            end
+        end
+    end
+end
+
+function graph:containsVertex(v)
+    return self.vertexList:contains(v)
+end
+
+function graph:adj(v)
+    return self.adjList[v]
+end
+
+function graph:addEdge(v, w, weight)
+    local e = graph.Edge.create(v, w, weight)
+    self:addVertexIfNotExists(v)
+    self:addVertexIfNotExists(w)
+    if self.directed then
+        self.adjList[e:from()]:add(e)
+    else
+        self.adjList[e:from()]:add(e)
+        self.adjList[e:to()]:add(e)
+    end
+end
+
+function graph:reverse()
+    local g = graph.createFromVertexList(self.vertexList, self.directed)
+    for k = 0, self:vertexCount() - 1 do
+        local v = self:vertexAt(k)
+        local adj_v = self:adj(v)
+        for i = 0, adj_v:size() - 1 do
+            local e = adj_v:get(i)
+            g:addEdge(e:to(), e:from(), e.weight)
+        end
+    end
+
+    return g
+end
+
+function graph:vertexAt(i)
+    return self.vertexList:get(i)
+end
+
+function graph:edges()
+    local list = list.create()
+
+    for i = 0, self.vertexList:size() - 1 do
+        local v = self.vertexList:get(i)
+        local adj_v = self:adj(v)
+        for i = 0, adj_v:size() - 1 do
+            local e = adj_v:get(i)
+            local w = e:other(v)
+            if self.directed == true or w > v then
+                list:add(e)
+            end
+        end
+    end
+    return list
+end
+
+function graph:hasEdge(v, w)
+    local adj_v = self:adj(v)
+    for i = 0, adj_v:size() - 1 do
+        local e = adj_v:get(i)
+        if e:to() == w then
+            return true
+        end
+    end
+    return false
+end
+
+-- Connected
+local ConnectedComponents = {}
+ConnectedComponents.__index = ConnectedComponents
+
+function ConnectedComponents.create()
+    local s = {}
+    setmetatable(s, ConnectedComponents)
+
+    s.marked = {}
+    s.count = 0
+    s.id = {}
+
+    return s
+end
+
+function ConnectedComponents:run(G)
+    self.marked = {}
+    self.id = {}
+    for i = 0, G:vertexCount() - 1 do
+        local v = G:vertexAt(i)
+        self.marked[v] = false
+        self.id[v] = -1
+    end
+
+    self.count = 0
+    for i = 0, G:vertexCount() - 1 do
+        local v = G:vertexAt(i)
+        if self.marked[v] == false then
+            self:dfs(G, v)
+            self.count = self.count + 1
+        end
+    end
+end
+
+function ConnectedComponents:dfs(G, v)
+    self.marked[v] = true
+    self.id[v] = self.count
+
+    local adj_v = G:adj(v)
+    for i = 0, adj_v:size() - 1 do
+        local e = adj_v:get(i)
+        local w = e:other(v)
+        if self.marked[w] == false then
+            self:dfs(G, w)
+        end
+    end
+end
+
+function ConnectedComponents:component(v)
+    return self.id[v]
+end
+
+function onLoad(saved_data)
+    if getObjectFromGUID('3835be') then
+        createSetupButtons()
+    else
+        getSnapTable()
+    end
+    makeUninteractable()
+    game_started = false
+    Turns.enable = false
+    
+
+
+    -- Load Saved State
+    if saved_data ~= nil and saved_data ~= "" then
+        local state = JSON.decode(saved_data)
+        log(state)
+        init()
+        if #state ~= 0 then
+            player_VP = state[1]
+            building_zones = state[2]
+            eg_triggers = state[3]
+            eg_is_triggered = state[4]
+            kings_day_count = state[5]
+            game_started = state[6]
+            nucleum_placement_triggered = state[7]
+
+            if eg_is_triggered == true then
+                getObjectFromGUID("ca2b26").call("createFinalScoringButton")
+            end
+        end
+    end
+end
+
+function onSave()
+    local save_player_VP = player_VP --1
+    local save_building_zones = building_zones --2
+    local save_eg_triggers = eg_triggers --3
+    local save_eg_is_triggered = eg_is_triggered --4
+    local save_kings_day = kings_day_count --5
+    local save_game_started = game_started --6
+    local save_nucleum_placement_triggered = nucleum_placement_triggered
+
+    local data_to_save = { save_player_VP, save_building_zones, save_eg_triggers, save_eg_is_triggered, save_kings_day, save_game_started, save_nucleum_placement_triggered }
+
+    log(data_to_save)
+
+    saved_data = JSON.encode(data_to_save)
+
+    return saved_data
+end
+
+function createSetupButtons()
+    FLAGS = {
+        -- base options
+        ['USE_SHUFFLE'] = false,
+        ['USE_FRAGMENT'] = false
+
+        -- [''] = false,
+    }
+
+    BUTTON_Y = 0
+    BUTTON_SCALE = 1
+
+    createToggle('6b1f4a', ' Shuffle\nNucleum Bonuses', 5800, 2000,
+        "Shuffle the bonuses a player receives when placing a Nucleum on a Power Plant.")
+    createToggle('968a28', ' Action\nFragment Promo', 5800, 2000,
+        "Players have a new space to place Contracts which grants an Action Fragment, allowing greater flexibility when taking action and placing rails.")
+
+    BUTTON_Y = 0
+    BUTTON_SCALE = 1
+
+    PLAYER_COUNT = math.min(math.max(#getSeatedPlayers(), 2), 4)
+    local board = getObjectFromGUID('3835be')
+    local bScale = 0.4 * board.getScale()
+
+    board.createButton({
+        label = "Start Game",
+        width = 3300,
+        height = 699,
+        position = { 0 / bScale.x, 0.5, 0 / bScale.z },
+        scale = { 1 / bScale.x, 1, 1 / bScale.z },
+        font_size = 549,
+        click_function = "startGame",
+        -- tooltip = "Make sure all players are seated before pressing Start Game!",
+        color = { 218 / 255, 173 / 255, 51 / 255 }
+    })
+    board.createButton({
+        label = "<",
+        width = 500,
+        height = 699,
+        position = { -4 / bScale.x, 0.5, -1.5 / bScale.z },
+        scale = { 1 / bScale.x, 1, 1 / bScale.z },
+        font_size = 549,
+        click_function = "pCountDec",
+        color = { 218 / 255, 173 / 255, 51 / 255 }
+    })
+    board.createButton({
+        label = ">",
+        width = 500,
+        height = 699,
+        position = { 4 / bScale.x, 0.5, -1.5 / bScale.z },
+        scale = { 1 / bScale.x, 1, 1 / bScale.z },
+        font_size = 549,
+        click_function = "pCountInc",
+        color = { 218 / 255, 173 / 255, 51 / 255 }
+    })
+    board.createButton({
+        label = "Players: " .. tostring(PLAYER_COUNT),
+        width = 3300,
+        height = 699,
+        position = { 0 / bScale.x, 0.5, -1.5 / bScale.z },
+        scale = { 1 / bScale.x, 1, 1 / bScale.z },
+        font_size = 549,
+        click_function = "empty",
+        color = { 218 / 255, 173 / 255, 51 / 255 }
+    })
+    board.createButton({
+        label = "Manual Setup",
+        width = 5000,
+        height = 699,
+        position = { 0 / bScale.x, 0.5, 1.5 / bScale.z },
+        scale = { 0.5 / bScale.x, 0.5, 0.5 / bScale.z },
+        font_size = 549,
+        click_function = "manual"
+    })
+end
+
+function pCountInc()
+    PLAYER_COUNT = PLAYER_COUNT + 1
+    if PLAYER_COUNT > 4 then PLAYER_COUNT = 2 end
+    updateBoard()
+end
+
+function pCountDec()
+    PLAYER_COUNT = PLAYER_COUNT - 1
+    if PLAYER_COUNT < 2 then PLAYER_COUNT = 4 end
+    updateBoard()
+end
+
+function updateBoard()
+    local board = getObjectFromGUID('3835be')
+    board.editButton({ index = 3, label = "Players: " .. PLAYER_COUNT })
+end
+
+function onPlayerChangeColor(color)
+    if getObjectFromGUID('3835be') then
+        PLAYER_COUNT = math.min(math.max(#getSeatedPlayers(), 2), 4)
+        updateBoard()
+    end
+end
+
+function manual()
+    for _, obj in ipairs(getAllObjects()) do
+        if obj.hasTag("UI") then obj.destruct() end
+    end
+    Notes.setNotes("")
+end
+
+function createGroup(t) for _, g in ipairs(t) do FLAGS[g] = t end end
+
+function toggleFlag(obj)
+    local fStr = obj.getGMNotes()
+    if fStr == '' then broadcastToAll("You forgot to set the GM notes") end
+    if FLAGS[fStr] == nil then
+        broadcastToAll("You forgot to add to the flags table.")
+    end
+    FLAGS[fStr] = not FLAGS[fStr]
+    updateToggle(obj)
+end
+
+function createToggle(guid, text, w, h, tool)
+    local obj = getObjectFromGUID(guid)
+    if obj then
+        if not h then h = 800 end
+        obj.createButton({
+            click_function = "toggleFlag",
+            label = '[ ]' .. text,
+            position = { 0, BUTTON_Y, 0 },
+            font_size = 1000,
+            width = w,
+            height = h
+        })
+        if tool then obj.editButton({ index = 0, tooltip = tool }) end
+        updateToggle(obj)
+    end
+end
+
+function updateToggle(obj)
+    local fStr = obj.getGMNotes()
+    local flag = FLAGS[fStr]
+    local app = ""
+    if flag then
+        app = '[x]'
+    else
+        app = '[ ]'
+    end
+    local bString = string.sub(obj.getButtons()[1].label, 4)
+
+    if flag then
+        obj.editButton({ index = 0, label = app .. bString })
+        -- set all other flags in group to false
+        local g = obj.getGUID()
+        if FLAGS[g] then
+            for _, guid in ipairs(FLAGS[g]) do
+                if g ~= guid then
+                    local o = getObjectFromGUID(guid)
+                    local flag = o.getGMNotes()
+                    FLAGS[flag] = false
+                    updateToggle(o)
+                end
+            end
+        end
+    else
+        obj.editButton({ index = 0, label = app .. bString })
+    end
+end
+
+function createScroll(guid, w, h, arrowOffset, arrowW)
+    local obj = getObjectFromGUID(guid)
+    if obj then
+        local f = obj.getGMNotes()
+        if f == "" then
+            broadcastToAll("You forgot to set the GM notes")
+            return
+        end
+        f_att = FLAGS[f .. '_ATT']
+        if not h then h = 800 end
+        if not arrowW then arrowW = 0.375 * h end
+        obj.createButton({
+            click_function = "empty",
+            -- label = f_att[FLAGS[f]][1],
+            -- tooltip = f_att[FLAGS[f]][2],
+            position = { 0, BUTTON_Y, 0 },
+            font_size = 1000,
+            width = w,
+            height = h
+        })
+        if not arrowOffset then arrowOffset = 0 end
+        obj.createButton({
+            click_function = "scrollFlagLeft",
+            label = "<",
+            position = { -(w / 1000) * 1.2 - arrowOffset, BUTTON_Y, 0 },
+            font_size = 1000,
+            width = arrowW,
+            height = h
+        })
+        obj.createButton({
+            click_function = "scrollFlagRight",
+            label = ">",
+            position = { (w / 1000) * 1.2 + arrowOffset, BUTTON_Y, 0 },
+            font_size = 1000,
+            width = arrowW,
+            height = h
+        })
+        updateScroll(obj, f_att, FLAGS[f])
+    end
+end
+
+function scrollFlagLeft(obj)
+    local fStr = obj.getGMNotes()
+    local ndx = FLAGS[fStr]
+    local att = FLAGS[fStr .. '_ATT']
+    local ndxMin = 1
+    local ndxMax = #att
+    if (ndx - 1) < ndxMin then
+        ndx = ndxMax
+    else
+        ndx = ndx - 1
+    end
+    FLAGS[fStr] = ndx
+    updateScroll(obj, att, ndx)
+end
+
+function scrollFlagRight(obj)
+    local fStr = obj.getGMNotes()
+    local ndx = FLAGS[fStr]
+    local att = FLAGS[fStr .. '_ATT']
+    local ndxMin = 1
+    local ndxMax = #att
+    if (ndx + 1) > ndxMax then
+        ndx = ndxMin
+    else
+        ndx = ndx + 1
+    end
+    FLAGS[fStr] = ndx
+    updateScroll(obj, att, ndx)
+end
+
+function updateScroll(obj, att, ndx)
+    obj.editButton({ index = 0, label = att[ndx][1], tooltip = att[ndx][2] })
+    obj.editButton({ index = 1, tooltip = att[ndx][2] })
+    obj.editButton({ index = 2, tooltip = att[ndx][2] })
+end
+
+function createLabel(guid, text)
+    local obj = getObjectFromGUID(guid)
+    if obj then
+        obj.createButton({
+            click_function = "empty",
+            label = text,
+            position = { 0, BUTTON_Y, 0 },
+            font_size = 1000,
+            width = 0,
+            height = 0,
+            font_color = "White"
+        })
+    end
+end
+
+function empty() end
+
+function multiDestruct(t)
+    for _, o in ipairs(t) do
+        if type(o) == 'string' then
+            local obj = getObjectFromGUID(o)
+            if obj then zoneDestruct(obj) end
+        else
+            zoneDestruct(o)
+        end
+    end
+end
+
+function multiDestruct2(t)
+    for _, o in ipairs(t) do
+        if type(o) == 'string' then
+            local obj = getObjectFromGUID(o)
+            if obj then zoneDestruct2(obj) end
+        else
+            zoneDestruct2(o)
+        end
+    end
+end
+
+function zoneDestruct(obj)
+    if obj.type == 'Scripting' then
+        local objs = obj.getObjects()
+        for _, o in ipairs(objs) do o.destruct() end
+        obj.destruct()
+    else
+        obj.destruct()
+    end
+end
+
+function zoneDestruct2(obj)
+    if obj.type == 'Scripting' then
+        local objs = obj.getObjects()
+        for _, o in ipairs(objs) do
+            if not o.hasTag('Purple') then o.destruct() end
+        end
+        obj.destruct()
+    else
+        obj.destruct()
+    end
+end
+
+function updateLabel(obj, value)
+    obj.setGMNotes(value)
+    local f = 1000
+    if value >= 10 then f = 600 end
+    obj.editButton({ index = 0, label = value, font_size = f })
+end
+
+function startGame()
+    for _, obj in ipairs(getAllObjects()) do
+        if obj.hasTag("UI") then obj.destruct() end
+    end
+    Notes.setNotes("")
+
+    local t = { "Yellow", "Blue", "Red", "Teal" }
+    seatedPlayers = {}
+    unseatedPlayers = {}
+
+    for _, color in ipairs(t) do
+        if Player[color].seated then
+            table.insert(seatedPlayers, color)
+        else
+            table.insert(unseatedPlayers, color)
+        end
+    end
+    -- PLAYER_COUNT = math.min(math.max(#getSeatedPlayers(), 2), 4)
+    if #seatedPlayers ~= PLAYER_COUNT then
+        seatedPlayers = {}
+        unseatedPlayers = {}
+        for i = 1, PLAYER_COUNT do table.insert(seatedPlayers, t[i]) end
+        for i = PLAYER_COUNT + 1, 4 do
+            table.insert(unseatedPlayers, t[i])
+        end
+    end
+
+    for _, obj in ipairs(getAllObjects()) do
+        for _, color in ipairs(unseatedPlayers) do
+            if obj.hasTag(color) then obj.destruct() end
+        end
+    end
+
+    local b = getObjectFromGUID('6cdd41')
+    if PLAYER_COUNT < 3 then b = b.setState(2) end
+    Wait.condition(continueSetup, function() return not b.loading_custom end)
+end
+
+function continueSetup()
+    -- setup droppin
+    getSnapTable()
+
+    -- unlock tokens
+    for _, obj in ipairs(getAllObjects()) do
+        if obj.hasTag("Unlock") then obj.setLock(false) end
+    end
+
+    -- delete tooltips
+    if PLAYER_COUNT < 3 then
+        for _, obj in ipairs(getAllObjects()) do
+            if obj.hasTag('Four') then obj.destruct() end
+        end
+    else
+        for _, obj in ipairs(getAllObjects()) do
+            if obj.hasTag('Two') then obj.destruct() end
+        end
+    end
+
+    setupCoal()
+    setupActionTiles()
+    setupContracts()
+
+    -- setup milestones
+    local b = getObjectFromGUID('cabe1b')
+    local posTable = {
+        Vector({ -15.61, 1.13, 17.83 }), Vector({ -15.61, 1.13, 12.47 }),
+        Vector({ -15.61, 1.13, 7.49 }), Vector({ -15.61, 1.13, 2.36 })
+    }
+    for _, pos in ipairs(posTable) do
+        local o = b.takeObject({ position = pos })
+        o.setLock(true)
+        o.setRotation({ 0, 180, 0 })
+    end
+    b.destruct()
+
+    if PLAYER_COUNT < 3 then shiftPowerPlants() end
+
+    setupCards()
+
+    if FLAGS.USE_SHUFFLE then
+        shuffleNucBonuses()
+    else
+        getObjectFromGUID('a48e13').destruct()
+    end
+
+    if FLAGS.USE_FRAGMENT then
+        shiftFragments()
+    else
+        multiDestruct({ '5b146a', '8056d5', 'd44577', '04112c', 'c70d51' })
+    end
+
+    createExperimentButtons()
+
+    -- starting player
+    local starting_player = seatedPlayers[math.random(1, #seatedPlayers)]
+    broadcastToAll(starting_player .. ' Is the Starting Player.', starting_player)
+    getObjectFromGUID('85ce05').deal(1, starting_player)
+
+    -- broadcast remaining setup
+    broadcastToAll(
+        "In Reverse Turn Order, Use the Buttons To Take an Experiment Board.")
+
+
+    init()   
+    createZones()
+    makeUninteractable()
+
+    Turns.enable = true
+    Turns.pass_turns = false
+    Turns.order = {"Teal", "Red", "Blue", "Yellow"}
+    Turns.type = 1
+
+    if Player[starting_player].seated then
+        Turns.turn_color = "starting_player"
+    end
+    
+
+    
+    Wait.time(function() game_started = true end, 3)
+end
+
+function shiftFragments()
+    shiftBoard(getObjectFromGUID('1451ae'), getObjectFromGUID('5b146a'),
+        Vector({ -12.01, 0.98, 22.95 }))
+end
+
+function shuffleNucBonuses()
+    local bag = getObjectFromGUID('a48e13')
+
+    local posTable = nil
+    if PLAYER_COUNT < 3 then
+        posTable = {
+            Vector({ -3.47, 1.08, 14.56 }), Vector({ -5.90, 1.08, 4.41 }),
+            Vector({ 11.78, 1.08, 10.12 }), Vector({ 16.07, 1.08, 10.16 })
+        }
+    else
+        posTable = {
+            Vector({ -3.49, 1.08, 14.49 }), Vector({ -6.89, 1.08, 1.22 }),
+            Vector({ 13.51, 1.08, 6.73 }), Vector({ 15.79, 1.08, 8.72 })
+        }
+    end
+
+    for _, pos in ipairs(posTable) do
+        local o = bag.takeObject({ position = pos })
+        o.setLock(true)
+        o.setRotation({ 0, 180, 0 })
+    end
+    bag.destruct()
+end
+
+function createExperimentButtons()
+    TAKE_COUNT = PLAYER_COUNT
+
+    local t = {
+        getObjectFromGUID('942a46'), getObjectFromGUID('e41c9f'),
+        getObjectFromGUID('39e7f3'), getObjectFromGUID('e93634'),
+
+        getObjectFromGUID('a56ebc'), getObjectFromGUID('fc8a58'),
+        getObjectFromGUID('a840e2'), getObjectFromGUID('31aa80'),
+
+        getObjectFromGUID('83bb41'), getObjectFromGUID('b26e7e'),
+        getObjectFromGUID('3ead5c'), getObjectFromGUID('5681bc'),
+
+        getObjectFromGUID('b9f3b1'), getObjectFromGUID('8a25b6'),
+        getObjectFromGUID('4f498c'), getObjectFromGUID('638711')
+    }
+
+    for i = 1, 16 do
+        local obj = t[i]
+        if obj then
+            local str = obj.getTags()[1]
+            obj.createButton({
+                position = { 0, 0.51, 0 },
+                color = str,
+                click_function = 'takeExperiment',
+                tooltip = 'Give this Experiment to Player ' .. str .. '.',
+                width = 1750,
+                height = 750
+            })
+        end
+    end
+end
+
+function takeExperiment(button)
+    local playerTable = {
+        ['Yellow'] = {
+            ['buttons'] = { '942a46', 'a56ebc', '83bb41', 'b9f3b1' },
+            ['experimentPos'] = Vector({ -35.73, 1.03, -4.00 }),
+            ['turbinePos'] = Vector({ -25.56, 1.13, -5.85 })
+        },
+        ['Blue'] = {
+            ['buttons'] = { 'e41c9f', 'fc8a58', 'b26e7e', '8a25b6' },
+            ['experimentPos'] = Vector({ -15.87, 1.03, -10.00 }),
+            ['turbinePos'] = Vector({ -5.70, 1.13, -11.85 })
+        },
+        ['Red'] = {
+            ['buttons'] = { '39e7f3', 'a840e2', '3ead5c', '4f498c' },
+            ['experimentPos'] = Vector({ 3.98, 1.03, -10.00 }),
+            ['turbinePos'] = Vector({ 14.15, 1.13, -11.85 })
+        },
+        ['Teal'] = {
+            ['buttons'] = { 'e93634', '31aa80', '5681bc', '638711' },
+            ['experimentPos'] = Vector({ 23.84, 1.03, -4.00 }),
+            ['turbinePos'] = Vector({ 34.01, 1.13, -5.85 })
+        }
+    }
+
+    local boardTable = {
+        ['8351da'] = getObjectFromGUID('1e65a5'),
+        ['1c16e4'] = getObjectFromGUID('734d9f'),
+        ['f572e2'] = getObjectFromGUID('e36700'),
+        ['a8b38e'] = getObjectFromGUID('9e2374')
+    }
+
+    local color = button.getTags()[1]
+    local g = button.getGMNotes()
+    local zone = getObjectFromGUID(g)
+    local board = boardTable[g]
+    local data = playerTable[color]
+
+    -- delete other buttons of the same color
+    multiDestruct(data.buttons)
+
+    -- delete other buttons for the same board
+    local boardTable = {
+        ['8351da'] = { '942a46', 'e41c9f', '39e7f3', 'e93634' },
+        ['1c16e4'] = { 'a56ebc', 'fc8a58', 'a840e2', '31aa80' },
+        ['f572e2'] = { '83bb41', 'b26e7e', '3ead5c', '5681bc' },
+        ['a8b38e'] = { 'b9f3b1', '8a25b6', '4f498c', '638711' }
+    }
+    multiDestruct(boardTable[g])
+
+    -- move stuff
+    local objs = zone.getObjects()
+    local basePos = board.getPosition()
+    for _, obj in ipairs(objs) do
+        if obj == board then
+            obj.setPositionSmooth(data.experimentPos)
+        elseif obj.hasTag('Action') and not obj.hasTag('Special') then
+            obj.deal(1, color)
+        elseif obj.hasTag('Effect') then
+            obj.setPositionSmooth(data.turbinePos)
+            obj.addTag("Special")
+        else
+            local offset = obj.getPosition() - basePos
+            if obj.hasTag('Technology') then
+                offset = offset + Vector(-1.01, 0, 0)
+                obj.setLock(false)
+            elseif obj.hasTag('Special') then
+                obj.setLock(false)
+            end
+            obj.setPositionSmooth(data.experimentPos + offset)
+        end
+    end
+
+    TAKE_COUNT = TAKE_COUNT - 1
+    if TAKE_COUNT == 0 then Wait.time(cleanupExperiments, 1) end
+end
+
+function cleanupExperiments()
+    multiDestruct({
+        '942a46', 'a56ebc', '83bb41', 'b9f3b1', 'e41c9f', 'fc8a58', 'b26e7e',
+        '8a25b6', '39e7f3', 'a840e2', '3ead5c', '4f498c', 'e93634', '31aa80',
+        '5681bc', '638711'
+    })
+
+    local t = { '8351da', '1c16e4', 'f572e2', 'a8b38e' }
+    for _, g in ipairs(t) do
+        local zone = getObjectFromGUID(g)
+        local objs = zone.getObjects()
+        for _, obj in ipairs(objs) do
+            if not (obj.hasTag("Special") and obj.hasTag("Effect")) then
+                obj.destruct()
+            end -- I don't fucking know
+        end
+    end
+end
+
+function setupCards()
+    local d = getObjectFromGUID('3c34f3')
+    d.shuffle()
+
+    local cardData = {
+        {
+            ['Urban'] = 'Bautzen',
+            ['Nucleum'] = 'Plauen',
+            ['URubble'] = {
+                'Dresden', 'Grimma', { 'Karlsbad' }, { 'Gorlitz' }, { 'Chemnitz' }
+            },
+            ['MRubble'] = { 'Aussig', 'Presnitz', { 'Brux' } }
+        }, {
+        ['Urban'] = 'Praha',
+        ['Nucleum'] = 'Glashutte',
+        ['URubble'] = {
+            'Marienberg', 'Chemnitz', 'Bautzen', 'Riesa', { 'Karlsbad' }
+        },
+        ['MRubble'] = { 'Aussig', 'Presnitz', 'Joachimsthal' }
+    }, {
+        ['Urban'] = 'Dresden',
+        ['Nucleum'] = 'Plauen',
+        ['URubble'] = {
+            'Marienberg', 'Bautzen', 'Grimma', 'Riesa', { 'Gorlitz' }
+        },
+        ['MRubble'] = { 'Chemnitz', 'Joachimsthal', { 'Karlsbad' } }
+    }, {
+        ['Urban'] = 'Marienberg',
+        ['Nucleum'] = 'Grimma',
+        ['URubble'] = {
+            'Bautzen', 'Plauen', 'Praha', 'Freiberg', { 'Gorlitz' }
+        },
+        ['MRubble'] = { 'Aussig', 'Joachimsthal', { 'Karlsbad' } }
+    }, {
+        ['Urban'] = 'Leipzig',
+        ['Nucleum'] = 'Grimma',
+        ['URubble'] = { 'Grimma', 'Dresden', 'Praha', 'Praha', { 'Gorlitz' } },
+        ['MRubble'] = { 'Presnitz', 'Joachimsthal', { 'Karlsbad' } }
+    }, {
+        ['Urban'] = 'Zwickau',
+        ['Nucleum'] = 'Plauen',
+        ['URubble'] = { 'Leipzig', 'Riesa', 'Praha', 'Zwickau', 'Grimma' },
+        ['MRubble'] = { 'Aussig', 'Joachimsthal', 'Presnitz' }
+    }, {
+        ['Urban'] = 'Karlsbad',
+        ['Nucleum'] = 'Zittau',
+        ['URubble'] = {
+            'Leipzig', 'Leipzig', 'Dresden', 'Dresden', 'Marienberg'
+        },
+        ['MRubble'] = { 'Aussig', 'Presnitz', 'Brux' }
+    }, {
+        ['Urban'] = 'Chemnitz',
+        ['Nucleum'] = 'Glashutte',
+        ['URubble'] = { 'Grimma', 'Riesa', 'Plauen', 'Freiberg', { 'Gorlitz' } },
+        ['MRubble'] = { 'Brux', 'Presnitz' }
+    }, {
+        ['Urban'] = 'Leipzig',
+        ['Nucleum'] = 'Zittau',
+        ['URubble'] = { 'Marienberg', 'Bautzen', 'Leipzig', 'Praha' },
+        ['MRubble'] = { 'Aussig', 'Joachimsthal', 'Brux' }
+    }, {
+        ['Urban'] = 'Dresden',
+        ['Nucleum'] = 'Glashutte',
+        ['URubble'] = { 'Marienberg', 'Praha', 'Praha', 'Leipzig', 'Leipzig' },
+        ['MRubble'] = { 'Brux', 'Joachimsthal', { 'Karlsbad' } }
+    }, {
+        ['Urban'] = 'Grimma',
+        ['Nucleum'] = 'Zittau',
+        ['URubble'] = {
+            'Dresden', 'Dresden', 'Leipzig', 'Leipzig', 'Zwickau'
+        },
+        ['MRubble'] = { 'Presnitz', 'Aussig' }
+    }, {
+        ['Urban'] = 'Freiberg',
+        ['Nucleum'] = 'Zittau',
+        ['URubble'] = {
+            'Riesa', 'Freiberg', 'Chemnitz', { 'Chemnitz' }, { 'Karlsbad' }
+        },
+        ['MRubble'] = { 'Brux', 'Aussig' }
+    }
+    }
+
+    -- turbine rubble
+    local b = getObjectFromGUID('e38603')
+    if PLAYER_COUNT == 3 then
+        local posTable = {
+            Vector({ -3.09, 1.08, 15.35 }), Vector({ 16.03, 1.08, 10.30 }),
+            Vector({ 13.61, 1.08, 7.86 })
+        }
+        for _, pos in ipairs(posTable) do
+            local o = b.takeObject({ position = pos })
+            o.setLock(true)
+            o.setRotation({ 0, 180, 0 })
+        end
+    end
+    b.destruct()
+
+    local card = d.takeObject()
+    local ndx = tonumber(card.getGMNotes())
+    card.destruct()
+    local data = cardData[ndx]
+
+    -- nucleum
+    local nucleumTable = nil
+    if PLAYER_COUNT < 3 then
+        nucleumTable = {
+            ['Plauen'] = Vector({ -6.47, 2.48, 3.15 }),
+            ['Grimma'] = Vector({ -4.66, 2.48, 15.09 }),
+            ['Zittau'] = Vector({ 17.26, 2.48, 10.03 }),
+            ['Glashutte'] = Vector({ 12.34, 2.48, 9.02 })
+        }
+    else
+        nucleumTable = {
+            ['Plauen'] = Vector({ -7.67, 2.49, 0.26 }),
+            ['Grimma'] = Vector({ -4.66, 2.49, 14.69 }),
+            ['Zittau'] = Vector({ 16.92, 2.49, 9.25 }),
+            ['Glashutte'] = Vector({ 14.70, 2.49, 7.00 })
+        }
+    end
+    local obj = getObjectFromGUID('467643')
+    obj.setPositionSmooth(nucleumTable[data.Nucleum])
+
+    local mineBag = getObjectFromGUID('a0f036')
+    if PLAYER_COUNT < 4 then
+        -- mine rubble
+        local mineTable = nil
+        if PLAYER_COUNT < 3 then
+            mineTable = {
+                ['Chemnitz'] = Vector({ -3.06, 1.13, 10.52 }),
+                ['Joachimsthal'] = Vector({ 0.90, 1.13, 1.14 }),
+                ['Presnitz'] = Vector({ 4.84, 1.13, 5.30 }),
+                ['Brux'] = Vector({ 10.00, 1.13, 4.87 }),
+                ['Aussig'] = Vector({ 16.60, 1.13, 4.93 })
+            }
+        else
+            mineTable = {
+                ['Chemnitz'] = Vector({ -3.30, 1.13, 12.55 }),
+                ['Joachimsthal'] = Vector({ 1.55, 1.13, 5.13 }),
+                ['Karlsbad'] = Vector({ 0.00, 1.13, 0.42 }),
+                ['Presnitz'] = Vector({ 5.37, 1.13, 3.01 }),
+                ['Brux'] = Vector({ 9.61, 1.13, 5.19 }),
+                ['Aussig'] = Vector({ 16.90, 1.13, 2.33 })
+            }
+        end
+
+        for _, city in ipairs(data.MRubble) do
+            city = playerFilter(city)
+            -- print(city)
+            if city then
+                local o = mineBag.takeObject({ position = mineTable[city] })
+                o.setLock(true)
+                o.setRotation({ 0, 180, 0 })
+            end
+        end
+    end
+    mineBag.destruct()
+
+    -- urban buildings and urban rubble
+    local urbanData = nil
+    if PLAYER_COUNT < 3 then
+        urbanData = {
+            ['Leipzig'] = {
+                { Vector({ -4.54, 1.08, 19.55 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -7.43, 1.08, 19.55 }), { 'y' } },
+                { Vector({ -5.98, 1.08, 19.55 }), { 'g', 'w' } },
+                { Vector({ -7.43, 1.08, 18.13 }), { 'y', 'o' } }
+            },
+            ['Grimma'] = {
+                { Vector({ -0.28, 1.08, 16.83 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -1.73, 1.08, 16.83 }), { 'g' } },
+                { Vector({ -3.18, 1.08, 16.83 }), { 'y', 'o' } }
+            },
+            ['Chemnitz'] = { { Vector({ -1.58, 1.08, 10.52 }), { 'o' } } },
+            ['Zwickau'] = {
+                { Vector({ -0.33, 1.08, 5.15 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -1.69, 1.08, 6.58 }), { 'y' } },
+                { Vector({ -1.77, 1.08, 5.15 }), { 'o' } },
+                { Vector({ -0.24, 1.08, 6.57 }), { 'y', 'g' } }
+            },
+            ['Plauen'] = { { Vector({ -6.17, 1.08, 6.76 }), { 'y', 'o', 'g', 'w' } } },
+            ['Freiberg'] = {
+                { Vector({ 3.79, 1.08, 13.62 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 2.36, 1.08, 13.62 }), { 'g' } }
+            },
+            ['Riesa'] = {
+                { Vector({ 3.83, 1.08, 19.55 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 2.39, 1.08, 19.55 }), { 'o' } }
+            },
+            ['Dresden'] = {
+                { Vector({ 10.31, 1.08, 14.88 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 8.86, 1.08, 16.29 }), { 'y' } },
+                { Vector({ 8.86, 1.08, 14.88 }), { 'o' } },
+                { Vector({ 10.31, 1.08, 16.29 }), { 'y', 'w' } }
+            },
+            ['Praha'] = {
+                { Vector({ 10.62, 1.08, 0.43 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 12.05, 1.08, 0.43 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 7.73, 1.08, 0.43 }), { 'y' } },
+                { Vector({ 9.17, 1.08, 0.43 }), { 'w' } }
+            },
+            ['Bautzen'] = {
+                { Vector({ 16.05, 1.08, 16.10 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 14.61, 1.08, 16.10 }), { 'o', 'g' } }
+            },
+            ['Marienberg'] = {
+                { Vector({ 4.89, 1.08, 9.35 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 6.33, 1.08, 9.35 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 3.44, 1.08, 9.35 }), { 'o', 'g' } }
+            }
+        }
+    else
+        urbanData = {
+            ['Leipzig'] = {
+                { Vector({ -4.53, 1.08, 19.55 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -3.09, 1.08, 19.55 }), { 'y', 'o', 'g', 'w' } },
+
+                { Vector({ -7.43, 1.08, 19.55 }), { 'y' } },
+                { Vector({ -5.97, 1.08, 19.55 }), { 'y' } },
+                { Vector({ -7.43, 1.08, 16.68 }), { 'w' } },
+
+                { Vector({ -7.43, 1.08, 18.11 }), { 'y', 'o' } },
+                { Vector({ -5.97, 1.08, 18.11 }), { 'g', 'w' } }
+            },
+            ['Grimma'] = {
+                { Vector({ -0.34, 1.08, 17.02 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -1.80, 1.08, 17.02 }), { 'g' } },
+                { Vector({ -1.80, 1.08, 15.59 }), { 'y', 'o' } }
+            },
+            ['Chemnitz'] = {
+                { Vector({ -0.45, 1.08, 10.86 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -1.89, 1.08, 12.85 }), { 'o' } },
+                { Vector({ -1.89, 1.08, 11.41 }), { 'w' } }
+            },
+            ['Zwickau'] = {
+                { Vector({ 0.41, 1.08, 7.70 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -2.50, 1.08, 7.42 }), { 'y' } },
+                { Vector({ -2.50, 1.08, 5.99 }), { 'o' } },
+                { Vector({ -1.05, 1.08, 6.98 }), { 'y', 'g' } }
+            },
+            ['Plauen'] = {
+                { Vector({ -7.55, 1.08, 5.33 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ -7.55, 1.08, 3.90 }), { 'y', 'o', 'g', 'w' } }
+            },
+            ['Karlsbad'] = {
+                { Vector({ -2.81, 1.08, 0.42 }), { 'o' } },
+                { Vector({ -1.36, 1.08, 1.11 }), { 'g' } }
+            },
+            ['Freiberg'] = {
+                { Vector({ 3.38, 1.08, 15.51 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 3.38, 1.08, 14.08 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 3.38, 1.08, 16.95 }), { 'g' } }
+            },
+            ['Riesa'] = {
+                { Vector({ 7.82, 1.08, 19.56 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 4.94, 1.08, 19.56 }), { 'y' } },
+                { Vector({ 6.38, 1.08, 19.56 }), { 'o' } }
+            },
+            ['Dresden'] = {
+                { Vector({ 9.44, 1.08, 11.73 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 7.35, 1.08, 14.16 }), { 'y' } },
+                { Vector({ 9.17, 1.08, 13.17 }), { 'o' } },
+                { Vector({ 7.73, 1.08, 12.75 }), { 'w' } },
+                { Vector({ 6.29, 1.08, 12.75 }), { 'y', 'w' } }
+            },
+            ['Praha'] = {
+                { Vector({ 11.28, 1.08, 1.86 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 12.07, 1.08, 0.41 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 13.51, 1.08, 0.41 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 9.18, 1.08, 0.41 }), { 'y' } },
+                { Vector({ 10.64, 1.08, 0.41 }), { 'w' } }
+            },
+            ['Bautzen'] = {
+                { Vector({ 11.29, 1.08, 16.87 }), { 'o' } },
+                { Vector({ 12.74, 1.08, 15.97 }), { 'o', 'g' } }
+            },
+            ['Gorlitz'] = {
+                { Vector({ 16.82, 1.08, 15.05 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 16.82, 1.08, 13.60 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 16.82, 1.08, 16.49 }), { 'y' } }
+            },
+            ['Marienberg'] = {
+                { Vector({ 3.44, 1.08, 8.89 }), { 'y', 'o', 'g', 'w' } },
+                { Vector({ 3.44, 1.08, 10.32 }), { 'o', 'g' } }
+            }
+        }
+    end
+
+    local urbanBag = getObjectFromGUID('f54250')
+    urbanBag.shuffle()
+    -- 1st urban building
+    local city = data.Urban
+    if city == 'Karlsbad' and PLAYER_COUNT < 3 then city = nil end
+    if city then
+        local n = 1
+        while n < urbanBag.getQuantity() do
+            local tileToDraw = urbanBag.getObjects()[n]
+            local str = tileToDraw.gm_notes
+            -- find first available matching slot
+            local slots = urbanData[city]
+            local index = findSlot(slots, str)
+            local slot = slots[index]
+
+            if slot then
+                urbanBag.takeObject({
+                    guid = tileToDraw.guid,
+                    position = slot[1],
+                    rotation = { 0, 180, 0 }
+                })
+                n = 999 -- break loop
+                table.remove(slots, index)
+            else
+                n = n + 1
+            end
+        end
+    end
+
+    -- urban rubble
+    local uRubbleBag = getObjectFromGUID('5a374e')
+    if PLAYER_COUNT < 4 then
+        for _, city in ipairs(data.URubble) do
+            city = playerFilter(city)
+            if city then
+                local slots = urbanData[city]
+                local slot = slots[1]
+                local o = uRubbleBag.takeObject({ position = slot[1] })
+                o.setLock(true)
+                o.setRotation({ 0, 180, 0 })
+                table.remove(slots, 1)
+            end
+        end
+    end
+    uRubbleBag.destruct()
+
+    -- 3 more neutral buildings
+    for i = 1, 3 do
+        local card = d.takeObject()
+        local ndx = tonumber(card.getGMNotes())
+        card.destruct()
+        local data = cardData[ndx]
+
+        local city = data.Urban
+        if city == 'Karlsbad' and PLAYER_COUNT < 3 then city = nil end
+        if city then
+            local n = 1
+            while n < urbanBag.getQuantity() do
+                local tileToDraw = urbanBag.getObjects()[n]
+                local str = tileToDraw.gm_notes
+                -- find first available matching slot
+                local slots = urbanData[city]
+                local index = findSlot(slots, str)
+                local slot = slots[index]
+
+                if slot then
+                    urbanBag.takeObject({
+                        guid = tileToDraw.guid,
+                        position = slot[1],
+                        rotation = { 0, 180, 0 }
+                    })
+                    n = 999 -- break loop
+                    table.remove(slots, index)
+                else
+                    n = n + 1
+                end
+            end
+        end
+    end
+
+    urbanBag.destruct()
+    d.destruct()
+end
+
+function findSlot(cityData, str)
+    for i, posData in ipairs(cityData) do
+        if typeMatch(str, posData[2]) then return i end
+    end
+end
+
+function typeMatch(str, strTable)
+    for _, check in ipairs(strTable) do if str == check then return true end end
+end
+
+function playerFilter(datum)
+    local type = type(datum)
+    if type == 'string' then return datum end
+    if PLAYER_COUNT == 3 then return datum[1] end
+end
+
+function shiftPowerPlants()
+    local t = {
+        { getObjectFromGUID('8dc671'), Vector({ -6.47, 1.58, 3.15 }) },
+        { getObjectFromGUID('75fa32'), Vector({ -4.66, 1.58, 15.09 }) },
+        { getObjectFromGUID('10956b'), Vector({ 5.66, 1.58, 19.55 }) },
+        { getObjectFromGUID('434936'), Vector({ 12.34, 1.58, 9.02 }) },
+        { getObjectFromGUID('ca8f94'), Vector({ 17.26, 1.58, 10.03 }) }
+    }
+    for _, data in ipairs(t) do data[1].setPositionSmooth(data[2]) end
+end
+
+function setupContracts()
+    -- silvers
+    local b = getObjectFromGUID('0b7129')
+    local toKeep = 6
+    if PLAYER_COUNT == 3 then
+        toKeep = 9
+    elseif PLAYER_COUNT == 4 then
+        toKeep = 12
+    end
+    for i = 1, (b.getQuantity() - toKeep) do b.takeObject().destruct() end
+
+    local posTable = {
+        Vector({ -12.90, 1.08, 12.04 }), Vector({ -12.90, 1.08, 10.39 })
+    }
+    for _, pos in ipairs(posTable) do
+        b.takeObject({ position = pos, rotation = { 0, 180, 0 } })
+    end
+
+    -- gold
+    local b = getObjectFromGUID('c5ae4f')
+    local toKeep = 10
+    if PLAYER_COUNT == 3 then
+        toKeep = 12
+    elseif PLAYER_COUNT == 4 then
+        toKeep = 16
+    end
+    for i = 1, (b.getQuantity() - toKeep) do b.takeObject().destruct() end
+
+    local posTable = {
+        Vector({ -11.12, 1.08, 12.04 }), Vector({ -11.12, 1.08, 10.39 })
+    }
+    for _, pos in ipairs(posTable) do
+        b.takeObject({ position = pos, rotation = { 0, 180, 0 } })
+    end
+
+    -- purple
+    local t = {
+        { getObjectFromGUID('5b6f42'), Vector({ -12.01, 1.08, 8.47 }) },
+        { getObjectFromGUID('4b95b8'), Vector({ -12.90, 1.08, 6.85 }) },
+        { getObjectFromGUID('9652f4'), Vector({ -11.12, 1.08, 6.85 }) }
+    }
+    for _, data in ipairs(t) do
+        data[1].takeObject({ position = data[2], rotation = { 0, 180, 0 } })
+        data[1].destruct()
+    end
+
+    -- starters
+    local b = getObjectFromGUID('5c8454')
+    local playerTable = {
+        ['Yellow'] = Vector({ -21.34, 0.98, -8.01 }),
+        ['Blue'] = Vector({ -1.48, 0.98, -14.01 }),
+        ['Red'] = Vector({ 18.37, 0.98, -14.01 }),
+        ['Teal'] = Vector({ 38.23, 0.98, -8.01 })
+    }
+    for _, color in ipairs(seatedPlayers) do
+        b.takeObject({ position = playerTable[color], rotation = { 0, 180, 0 } })
+    end
+    b.destruct()
+end
+
+function setupActionTiles()
+    local b1 = getObjectFromGUID('f8b81a')
+    local b2 = getObjectFromGUID('e29fc2')
+    local n = 10
+    if PLAYER_COUNT == 4 then
+        n = 25
+    elseif PLAYER_COUNT == 3 then
+        n = 15
+    end
+    for i = 1, n do b1.putObject(b2.takeObject()) end
+    b2.destruct()
+
+    local posTable = {
+        Vector({ -10.21, 1.08, 17.61 }), Vector({ -11.11, 1.08, 17.61 }),
+        Vector({ -12.01, 1.08, 17.61 }), Vector({ -12.91, 1.08, 17.61 }),
+        Vector({ -13.82, 1.08, 17.61 })
+    }
+
+    for _, pos in ipairs(posTable) do
+        b1.takeObject({ position = pos, rotation = { 0, 180, 0 } })
+    end
+end
+
+function setupCoal()
+    local b = getObjectFromGUID('6cdd41')
+    if not b then b = getObjectFromGUID('dc1bbb') end
+
+    local bag = getObjectFromGUID('48fc3a')
+
+    for _, snap in ipairs(b.getSnapPoints()) do
+        if snap.tags[1] == 'Coal' then
+            if not (PLAYER_COUNT == 3 and snap.tags[2] == 'Four') then
+                bag.takeObject({ position = b.positionToWorld(snap.position) })
+            end
+        end
+    end
+
+    bag.destruct()
+end
+
+function removeTillGone(bag, str)
+    local flag = true
+    while flag do
+        flag = takeByGMNotes(bag, str, {})
+        if flag then flag.destruct() end
+    end
+end
+
+function takeByGMNotes(bag, str, parameters)
+    for _, obj in ipairs(bag.getObjects()) do
+        if obj.gm_notes == str then
+            parameters.guid = obj.guid
+            return bag.takeObject(parameters)
+        end
+    end
+    return nil
+end
+
+function string.split(inputstr, sep)
+    if sep == nil then sep = "%s" end
+    local t = {}
+    for str in string.gmatch(inputstr, "([^" .. sep .. "]+)") do
+        table.insert(t, str)
+    end
+    return t
+end
+
+function table.shuffle(list)
+    for i = #list, 2, -1 do
+        local j = math.random(i)
+        list[i], list[j] = list[j], list[i]
+    end
+end
+
+function shiftBoard(board, zone, destPos)
+    local objs = zone.getObjects()
+    local boardPos = board.getPosition()
+
+    board.setPosition(destPos)
+    for _, obj in ipairs(objs) do
+        if obj ~= board then
+            local offset = obj.getPosition() - boardPos
+            obj.setPosition(destPos + offset)
+        end
+    end
+end
+
+function verticalSort(a, b) return a.getPosition().z < b.getPosition().z end
+
+function antiVerticalSort(a, b) return a.getPosition().z > b.getPosition().z end
+
+function horizontalSort(a, b) return a.getPosition().x < b.getPosition().x end
+
+function antiHorizontalSort(a, b) return a.getPosition().x > b.getPosition().x end
+
+function onObjectDrop(player, obj)
+    if obj.hasTag('Action') then
+        local pos = obj.getPosition()
+        local rot = obj.getRotation()
+        if pos.x > -9 and pos.x < 20 and pos.z > -1 and pos.z < 21 then
+            local snap = findClosestSnap(pos)
+            local snapRot = snap[2]
+            snapRot.z = rot.z
+            if snapRot.y > 180 then snapRot.y = snapRot.y - 360 end
+            if rot.y > 180 then rot.y = rot.y - 360 end
+            local calc = math.ceil((math.abs(snapRot.y - rot.y) / 180) - 0.5)
+            if calc == 0 then
+                obj.setRotationSmooth(snapRot)
+            else
+                obj.setRotationSmooth(snapRot + Vector(0, 180, 0))
+            end
+        end
+    end
+end
+
+function getSnapTable()
+    local board = getObjectFromGUID('6cdd41')
+    if not board then board = getObjectFromGUID('dc1bbb') end
+    local snaps = board.getSnapPoints()
+    SNAP_TABLE = {}
+    for _, snap in ipairs(snaps) do
+        if snap.tags[1] == 'Action' then
+            table.insert(SNAP_TABLE, {
+                board.positionToWorld(snap.position),
+                snap.rotation + Vector(0, 180, 0)
+            })
+        end
+    end
+end
+
+function findClosestSnap(pos)
+    local winner = nil
+    local dist = 9999
+    for i, snap in ipairs(SNAP_TABLE) do
+        local score = Vector.distance(pos, snap[1])
+        if score < dist then
+            winner = i
+            dist = score
+        end
+    end
+    return SNAP_TABLE[winner]
+end
+
+-------------------------------------------------------
+--Trigger Restock Action Tiles on Turn Start
+function onPlayerTurnStart(player, previous_player)
+    if game_started == true then
+        restockActionTiles()
+    end
+end
+
+--Trigger Refill Contracts
+function onObjectLeaveZone(zone, leave_object)
+    if zone ~= nil then
+        --Trigger refillContracts when a contract is taken from a zone
+        if zone.getGUID() == "e7c575" and game_started == true and
+            refilling_contracts == false then
+                refilling_contracts = true
+            Wait.time(refillContracts, 1.5)
+        end
+    end
+end
+
+--Trigger Technology check when tech enters zone
+function onObjectEnterZone(zone, enter_object)
+    local zone_guid = zone.getGUID()
+
+    if (zone_guid == "071c20" or zone_guid == "5fa85a" or
+            zone_guid == "b8ce9d" or zone_guid == "841174") and
+        game_started == true then
+        Wait.time(eg_Technology, .5)
+    end
+end
+
+--Trigger checks for milestone marker placement
+function onObjectDrop(player_color, object)
+    if object.hasTag("Star") and game_started == true then
+        Wait.time(function() bannerZoneDuplicate(object) end, .5)
+    end
+end
+
+--Check if a player has placed a duplicate marker in a milestone banner
+--If so print an error message and move the placed marker to the side of the board
+--If not trigger the milestone placement reminders
+function bannerZoneDuplicate(ms_star)
+    local milestone_banner_zones = { getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
+    getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
+    getObjectFromGUID("a1ee69"), getObjectFromGUID("052369") }
+
+    local color = getObjectColor(ms_star)
+    for i, banner_zone in ipairs(milestone_banner_zones) do
+        if isObjInZone(ms_star, banner_zone) then
+            local count = 0
+            for _, zone_object in ipairs(banner_zone.getObjects()) do
+                if zone_object.hasTag(color) and zone_object.hasTag("Star") then
+                    count = count + 1
+                end
+            end
+            if count > 1 and banner_zone.getGUID() ~= "052369" then
+                broadcastToAll("Duplicate " .. color .. " Marker in Milestone Banner x" .. i, color)
+                ms_star.setPositionSmooth(ms_star.getPosition() + Vector(-2, 3, 0))
+            else
+                nucleumReminder(ms_star)
+                level3Tech(ms_star)
+                nineVP(ms_star)                
+                Wait.time(kingsDayCheck, .5)
+            end
+        end
+    end
+end
+
+--Remind the player who placed the star in the milestone banner to place the nucleum
+function nucleumReminder(object)
+    if object.hasTag("Star") then
+        local milestone_section_zones = {getObjectFromGUID("1f98fb"), getObjectFromGUID("1ce22a"), getObjectFromGUID("e3c9ca")}
+        local nucleum_objects = {getObjectFromGUID("ba8cc6"), getObjectFromGUID("594c86"), getObjectFromGUID("5384f7")}
+        for i, zone in ipairs(milestone_section_zones) do
+            if isObjInZone(object, zone) then
+                local objects_in_zone = zone.getObjects()
+                local star_count = 0
+                for _, obj in ipairs(objects_in_zone) do
+                    if obj.hasTag("Star") then
+                        star_count = star_count + 1
+                    end
+                end
+                if star_count == 1 and nucleum_placement_triggered[i] == false then
+                    local color = getObjectColor(object)
+                    printToAll("")
+                    broadcastToAll(color .. " Must Place the Nucleum on the Board from Milestone Section: " .. i .. " and Receive the Placement Bonus", color)
+                    printToAll("")
+                    nucleum_objects[i].highlightOn(color, 15)
+                    nucleum_placement_triggered[i] = true
+                end
+                break
+            end
+        end
+    end
+end
+
+--Remind the player who placed the star in the milestone banner to gain a level 3 technology
+function level3Tech(object)
+    if isObjInZone(object, getObjectFromGUID("6226bb")) then
+        broadcastToAll(getObjectColor(object) .. " Gains a Level 3 Technology!", getObjectColor(object))
+    end
+end
+
+--Announce and award the player who placed the star on 40AP to gain 9 VP
+function nineVP(object)
+    if isObjInZone(object, getObjectFromGUID("2d3217")) then
+        broadcastToAll(getObjectColor(object) .. " Gained 9 VP!", getObjectColor(object))
+        moveVP(9, getObjectColor(object))
+    end
+end
+
+-------------------------------------------------------
+--Refill the contracts
+function refillContracts()
+    local silver1Zone = getObjectFromGUID("56098f")
+    local silver2Zone = getObjectFromGUID("6a88f7")
+    local gold1Zone = getObjectFromGUID("717edc")
+    local gold2Zone = getObjectFromGUID("ff1609")
+    local silverContracts = getObjectFromGUID("0b7129")
+    local goldContracts = getObjectFromGUID("c5ae4f")
+
+    -- Refill Silver 1
+    if #silver1Zone.getObjects() == 1 then
+        if #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = silver1Zone.getPosition(),
+                smooth = true
+            })
+        elseif #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = silver1Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+
+    -- Refill Silver 2
+    if #silver2Zone.getObjects() == 1 then
+        if #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = silver2Zone.getPosition(),
+                smooth = true
+            })
+        elseif #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = silver2Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+
+    -- Refill Gold 1
+    if #gold1Zone.getObjects() == 1 then
+        if #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = gold1Zone.getPosition(),
+                smooth = true
+            })
+        elseif #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = gold1Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+
+    -- Refill Gold 2
+    if #gold2Zone.getObjects() == 1 then
+        if #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = gold2Zone.getPosition(),
+                smooth = true
+            })
+        elseif #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = gold2Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+    refilling_contracts = false
+    Wait.time(eg_Contracts, 1)
+end
+
+-- Restocks the action tiles
+function restockActionTiles()
+    if refilling_action_tiles == false and game_started == true then
+        local actionSlots = { getObjectFromGUID("0f826a"), getObjectFromGUID("50435f"), getObjectFromGUID("0a527a"), getObjectFromGUID("4e7d6f"), getObjectFromGUID("af909b") }
+        for i = 1, 5, 1 do
+            if #getTaggedObjects(actionSlots[i], "Action") == 0 then
+                refilling_action_tiles = true
+                Wait.time(slideActionTiles, .25, 5)
+                Wait.time(refillActionTiles, 1.5, 1)
+                break
+            end
+        end
+
+        Wait.time(eg_ActionTiles, 2.5)
+    end
+end
+
+-- Slides the action tiles
+function slideActionTiles()
+    local actionSlots = { getObjectFromGUID("0f826a"), getObjectFromGUID("50435f"), getObjectFromGUID("0a527a"), getObjectFromGUID("4e7d6f"), getObjectFromGUID("af909b") }
+    for i = 1, 4, 1 do
+        if #getTaggedObjects(actionSlots[i], "Action") == 0 then
+            if #getTaggedObjects(actionSlots[i + 1], "Action") == 1 then
+                getTaggedObjects(actionSlots[i + 1], "Action")[1].setPositionSmooth(actionSlots[i].getPosition(), false,
+                    true)
+            end
+        end
+    end
+end
+
+--- Refills the action tiles
+function refillActionTiles()
+    local actionSlots = { getObjectFromGUID("0f826a"), getObjectFromGUID("50435f"), getObjectFromGUID("0a527a"), getObjectFromGUID("4e7d6f"), getObjectFromGUID("af909b") }
+    local actionPile = getObjectFromGUID("f8b81a")
+    for i = 1, 5, 1 do
+        if #getTaggedObjects(actionSlots[i], "Action") == 0 then
+            if #actionPile.getObjects() ~= 0 then
+                actionPile.takeObject({
+                    position = actionSlots[i].getPosition(),
+                    smooth = true,
+                    rotation = { 0, 180, 0 }
+                })
+            end
+        end
+    end
+    Wait.time(function() refilling_action_tiles = false end, 2)
+end
+
+-------------------End Game Triggers------------------------------------
+--End Game Trigger: First player to reach 70 VP
+function eg_VP()
+    -- End Game - 70 VP
+    if eg_triggers["vp"] == false and scoring_in_progress == false then
+        printToAll("")
+        broadcastToAll("**End Game Condition**")
+        broadcastToAll("First Player to Reach 70 VP!")
+        printToAll("")
+        eg_triggers["vp"] = true
+        moveFlag("vp")
+        eg_Check()
+    end
+end
+
+--End Game Trigger: First player to gain 8 technologies
+function eg_Technology()
+    local triggered = false
+    local color = ""
+    -- End Game - 8 Technologies
+    if eg_triggers["tech"] == false and scoring_in_progress == false then
+        if #getTaggedObjects(getObjectFromGUID("071c20"), "Technology") == 8 then
+            triggered = true
+            color = "Yellow"
+        elseif #getTaggedObjects(getObjectFromGUID("5fa85a"), "Technology") == 8 then
+            triggered = true
+            color = "Blue"
+        elseif #getTaggedObjects(getObjectFromGUID("b8ce9d"), "Technology") == 8 then
+            triggered = true
+            color = "Red"
+        elseif #getTaggedObjects(getObjectFromGUID("841174"), "Technology") == 8 then
+            triggered = true
+            color = "Teal"
+        end
+        if triggered == true then
+            printToAll("")
+            broadcastToAll("**End Game Condition**")
+            broadcastToAll("First Player to Gain 8 Technologies!")
+            printToAll("")
+            eg_triggers["tech"] = true
+            moveFlag("tech", color)
+            eg_Check()
+        end
+    end
+end
+
+--End Game Trigger: All players have recharged 3 times
+function eg_KingsDay()
+    -- End Game - Milestone Markers
+    if kings_day_count == 3 and eg_triggers["kingsday"] == false and scoring_in_progress == false then
+        printToAll("")
+        broadcastToAll("**End Game Condition**")
+        broadcastToAll("All Players Have Recharged 3 Times!")
+        printToAll("")
+        eg_triggers["kingsday"] = true
+        moveFlag("kingsday")
+        eg_Check()
+    end
+end
+
+--End Game Trigger: Contract piles are empty
+function eg_Contracts()
+    local silverContracts = getObjectFromGUID("0b7129")
+    local goldContracts = getObjectFromGUID("c5ae4f")
+
+    -- End Game - Contracts
+    if #silverContracts.getObjects() == 0 and #goldContracts.getObjects() == 0 and
+        eg_triggers["contracts"] == false and scoring_in_progress == false then
+        printToAll("")
+        broadcastToAll("**End Game Condition**")
+        broadcastToAll("The Silver and Gold Contract Draw Stacks Are Empty!")
+        printToAll("")
+        eg_triggers["contracts"] = true
+        moveFlag("contracts")
+        eg_Check()
+    end
+end
+
+--End Game Trigger: Action tile pile is empty
+function eg_ActionTiles()
+    local actionPile = getObjectFromGUID("f8b81a")
+    if #actionPile.getObjects() == 0 and eg_triggers["action_tiles"] == false and scoring_in_progress == false then
+        printToAll("")
+        broadcastToAll("**End Game Condition**")
+        broadcastToAll("The Action Tile Draw Pile Is Empty!")
+        printToAll("")
+        eg_triggers["action_tiles"] = true
+        moveFlag("action_tiles")
+        eg_Check()
+    end
+end
+
+--End Game Check
+function eg_Check()
+    if ((#getActiveBoards() == 2 and eg_TriggerCount() == 3) or (#getActiveBoards() > 2 and eg_TriggerCount() == 2)) and scoring_in_progress == false and eg_is_triggered == false then
+        eg_is_triggered = true
+        printToAll("")
+        broadcastToAll("**Game End Triggered**")
+        printToAll("")
+        printToAll("1. Finish the Current Round")
+        printToAll("2. Play One More Round")
+        printToAll("3. (Optional) Place A Milestone Marker Using Left Over AP")
+        printToAll("4. Final Scoring")
+        printToAll("")
+        getObjectFromGUID("ca2b26").call("opaqueButton")
+    end
+end
+
+--End Game Trigger Count
+function eg_TriggerCount()
+    local trigger_count = 0
+    for trigger, trigger_state in pairs(eg_triggers) do
+        if trigger_state == true then trigger_count = trigger_count + 1 end
+    end
+
+    return trigger_count
+end
+
+function moveFlag(condition, color)
+    local flag_zone = getObjectFromGUID("bcf043")
+    local flags = getTaggedObjects(flag_zone, "Endgame")
+    local tech_spots = {Yellow = Vector(-35.70, 0.98, 0.17), Blue = Vector(-15.84, 0.98, -5.82), Red = Vector(4.00, 0.98, -5.82), Teal = Vector(23.85, 0.98, 0.18)}
+
+    table.sort(flags, function(a,b) return a.getPosition().x < b.getPosition().x end)
+    local flag = flags[1]
+
+    if condition == "vp" then
+        flag.setPositionSmooth(Vector(0.29, 1.08, -2.06), false, false)
+    elseif condition == "tech" then
+        flag.setPositionSmooth(tech_spots[color], false, false)
+    elseif condition == "kingsday" then
+        flag.setPositionSmooth(Vector(-11.88, 1.08, 1.30), false, false)
+    elseif condition == "contracts" then
+        flag.setPositionSmooth(Vector(-12.01, 1.28, 13.74), false, false)
+    elseif condition == "action_tiles" then
+        flag.setPositionSmooth(Vector(-12.03, 1.28, 19.36), false, false)
+    end
+end
+
+--King's Day Check
+function kingsDayCheck()
+    if kings_day_count < 3 and game_started == true and scoring_in_progress == false then
+
+        local milestone_banner_zones = { getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
+        getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
+        getObjectFromGUID("a1ee69"), getObjectFromGUID("052369") }
+
+        local star_count = {Yellow = 0, Blue = 0, Red = 0, Teal = 0}
+
+        local is_kings_day = true
+
+        --Count all placed stars per color
+        for _, banner_zone in ipairs(milestone_banner_zones) do
+            for _, obj in ipairs(banner_zone.getObjects()) do
+                if obj.hasTag("Star") then
+                    local color = getObjectColor(obj)
+                    star_count[color] = star_count[color] + 1
+                end
+            end
+        end
+
+        --Set is_kings_day to false if any player has less stars than kings days count
+        for _, color in ipairs(getActiveBoards()) do
+            if star_count[color] <= kings_day_count then
+                is_kings_day = false
+                break
+            end
+        end
+
+        if is_kings_day == true then
+            broadcastToAll("Kings Day!")
+            kingsDayVP()
+            kings_day_count = kings_day_count + 1
+        end
+    end
+end
+
+--Find 1st and 2nd place markers, award and announce VP
+function kingsDayVP()
+    local placed_stars = {}
+    local milestone_section_zones = {getObjectFromGUID("1f98fb"), getObjectFromGUID("1ce22a"), getObjectFromGUID("e3c9ca")}
+    
+    for _, milestone_zone in ipairs(milestone_section_zones) do
+        for _, obj in ipairs(milestone_zone.getObjects()) do
+            if obj.hasTag("Star") then
+                table.insert(placed_stars, obj)
+            end
+        end
+    end
+
+    table.sort(placed_stars, function(a,b) return a.getPosition().z > b.getPosition().z end)
+
+    -- log("Placed Stars")
+    -- log(placed_stars)
+
+    local first_place = {}
+    local second_place = {}
+    for i, star in ipairs(placed_stars) do
+        if #first_place == 0 then
+            table.insert(first_place, star)
+        elseif #first_place ~= 0 and star.getPosition().z - 0.1 <= first_place[1].getPosition().z and star.getPosition().z + 0.1 >= first_place[1].getPosition().z then
+            table.insert(first_place, star)
+        elseif #second_place == 0 then
+            table.insert(second_place, star)
+        elseif #second_place ~= 0 and star.getPosition().z - 0.1  <= second_place[1].getPosition().z and star.getPosition().z + 0.1  >= second_place[1].getPosition().z then
+            table.insert(second_place, star)
+        end
+    end
+
+    -- log("First Place")
+    -- log(first_place)
+    -- log("Second Place")
+    -- log(second_place)
+
+    Wait.time(function ()
+    if #first_place ~= 0 then
+        for _, star in ipairs(first_place) do
+            local color = getObjectColor(star)
+            broadcastToAll(color .. " Receives 6 VP", color)
+            moveVP(6, color)
+        end
+    end
+    end, 1)
+
+    Wait.time(function() 
+        if #second_place ~= 0 then
+            for _, star in ipairs(second_place) do
+                local color = getObjectColor(star)
+                broadcastToAll(color .. " Receives 2 VP", color)
+                moveVP(2, color)
+            end
+        end
+        printToAll("")
+    end, 2)
+
+    Wait.time(eg_KingsDay, 3)
+end
+
+----------------------Initialize---------------------------------
+--Initialize Variables
+function init()
+
+    player_VP = {
+        Yellow = 0,
+        Blue = 0,
+        Red = 0,
+        Teal = 0
+    }
+
+    eg_triggers = { action_tiles = false, contracts = false, kingsday = false, vp = false, tech = false }
+    eg_is_triggered = false
+
+    refilling_contracts = false
+    refilling_action_tiles = false
+
+    kings_day_count = 0
+
+    scoring_in_progress = false
+
+    nucleum_placement_triggered = { false, false, false }
+end
+
+--Create Scripting Zones
+function createZones()
+    if #getActiveBoards() > 2 then
+        initBuildingTables34()
+    else
+        initBuildingTables12()
+    end
+
+    for city, city_type_table in pairs(building_zones) do
+        for building_type, building_table in pairs(city_type_table) do
+            if building_type ~= "Rail" then
+                for i, building_position in ipairs(building_table) do
+                    building_zones[city][building_type][i] = spawnObject({
+                        type = "ScriptingTrigger",
+                        position = building_position,
+                        scale = { .75, 1, .75 },
+                        sound = false
+                    }).getGUID()
+                end
+            elseif building_type == "Rail" then
+                for end_city, city_rail_table in pairs(building_table) do
+                    for i, rail_position in pairs(city_rail_table) do
+                        building_zones[city][building_type][end_city][i] = spawnObject({
+                            type = "ScriptingTrigger",
+                            position = rail_position,
+                            scale = { .75, 1, .75 },
+                            sound = false
+                        }).getGUID()
+                    end
+                end
+            end
+        end
+    end
+end
+
+--Building and Rail Zone Tables for 1-2 Player Game
+function initBuildingTables12()
+    building_zones = {
+        Leipzig = {
+            Building = { { -7.49, 1.00, 19.52 }, { -5.94, 1.00, 19.56 }, { -4.57, 1.00, 19.50 }, { -7.42, 1.00, 18.09 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Riesa = { { -2.18, 1.00, 19.62 }, { -0.17, 1.00, 19.56 } },
+                Grimma = { { -5.07, 1.00, 17.80 } }
+            }
+        },
+        Plauen = {
+            Building = { { -6.19, 1.00, 6.81 } },
+            Turbine = { { -6.74, 1.00, 5.51 }, { -5.73, 1.00, 5.51 } },
+            Mine = {},
+            Rail = {
+                Chemnitz = { { -4.52, 1.00, 8.67 } },
+                Joachimsthal = { { -4.57, 1.00, 3.17 }, { -2.77, 1.00, 1.95 } },
+                Zwickau = { { -3.84, 1.00, 5.34 } }
+            }
+        },
+        Grimma = {
+            Building = { { -3.19, 1.00, 16.84 }, { -1.75, 1.00, 16.86 }, { -0.35, 1.00, 16.76 } },
+            Turbine = { { -3.03, 1.00, 15.59 } },
+            Mine = {},
+            Rail = {
+                Freiberg = { { 0.57, 1.00, 14.91 } },
+                Chemnitz = { { -1.64, 1.00, 14.65 }, { -1.63, 1.00, 12.59 } }
+                -- Leipzig = {},
+            }
+        },
+        Chemnitz = {
+            Building = { { -1.55, 1.00, 10.54 } },
+            Turbine = {},
+            Mine = { { -2.99, 1.00, 10.55 } },
+            Rail = {
+                -- Grimma = {},
+                Zwickau = { { -1.93, 1.00, 8.60 } }
+                -- Plauen = {},
+            }
+        },
+        Zwickau = {
+            Building = { { -1.73, 1.00, 6.68 }, { -0.25, 1.00, 6.62 }, { -1.74, 1.00, 5.21 }, { -0.29, 1.00, 5.13 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                -- Chemnitz = {},
+                Marienberg = { { 1.73, 1.00, 7.68 } },
+                Joachimsthal = { { -0.40, 1.00, 3.07 } }
+                -- Plauen = {},
+            }
+        },
+        Joachimsthal = {
+            Building = {},
+            Turbine = {},
+            Mine = { { -0.50, 1.00, 1.14 }, { 0.87, 1.00, 1.15 } },
+            Rail = {
+                -- Zwickau = {},
+                -- Plauen = {},
+                Praha = { { 3.28, 1.00, 0.96 }, { 5.48, 1.00, 0.83 } }
+            }
+        },
+        Freiberg = {
+            Building = { { 2.28, 1.00, 13.64 }, { 3.81, 1.00, 13.59 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Riesa = { { 3.56, 1.00, 15.79 }, { 4.42, 1.00, 17.53 } },
+                Marienberg = { { 3.20, 1.00, 11.66 } }
+                -- Grimma = {},
+            }
+        },
+        Marienberg = {
+            Building = { { 3.45, 1.00, 9.33 }, { 4.84, 1.00, 9.29 }, { 6.26, 1.00, 9.26 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Dresden = { { 7.05, 1.00, 11.20 }, { 7.96, 1.00, 12.89 } },
+                Prebnitz = { { 5.39, 1.00, 7.30 } }
+                -- Zwickau = {},
+                -- Freiberg = {},
+            }
+        },
+        Prebnitz = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 3.60, 1.00, 5.31 }, { 4.79, 1.00, 5.31 } },
+            Rail = {
+                -- Marienberg = {},
+            }
+        },
+        Riesa = {
+            Building = { { 2.35, 1.00, 19.55 }, { 3.80, 1.00, 19.53 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Dresden = { { 6.90, 1.00, 17.76 } }
+                -- Freiberg = {},
+                -- Leipzig = {},
+            }
+        },
+        Dresden = {
+            Building = { { 8.86, 1.00, 16.23 }, { 10.30, 1.00, 16.31 }, { 8.86, 1.00, 14.84 }, { 10.23, 1.00, 14.90 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Bautzen = { { 12.49, 1.00, 15.39 } },
+                Glashutte = { { 11.49, 1.00, 12.87 } }
+                -- Marienberg = {},
+                -- Riesa = {},
+            }
+        },
+        Brux = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 7.59, 1.00, 4.92 }, { 8.78, 1.00, 4.90 }, { 10.02, 1.00, 4.87 } },
+            Rail = {
+                Glashutte = { { 10.27, 1.00, 6.89 }, { 11.01, 1.00, 8.69 } },
+                Praha = { { 9.06, 1.00, 2.77 } }
+            }
+        },
+        Praha = {
+            Building = { { 7.72, 1.00, 0.47 }, { 9.19, 1.00, 0.39 }, { 10.64, 1.00, 0.42 }, { 12.06, 1.00, 0.46 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                -- Brux = {},
+                Aussig = { { 13.20, 1.00, 2.67 }, { 14.63, 1.00, 4.21 } }
+                -- Joachimsthal = {},
+            }
+        },
+        Bautzen = {
+            Building = { { 14.57, 1.00, 16.09 }, { 16.05, 1.00, 16.09 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Zittau = { { 16.09, 1.00, 14.09 } }
+                -- Dresden = {},
+            }
+        },
+        Glashutte = {
+            Building = {},
+            Turbine = { { 9.59, 1.00, 11.14 }, { 10.61, 1.00, 10.69 }, { 11.62, 1.00, 11.07 }, { 12.63, 1.00, 10.64 } },
+            Mine = {},
+            Rail = {
+                -- Dresden = {},
+                -- Brux = {},
+            }
+        },
+        Zittau = {
+            Building = {},
+            Turbine = { { 16.31, 1.00, 12.24 }, { 15.79, 1.00, 11.32 }, { 16.84, 1.00, 11.32 } },
+            Mine = {},
+            Rail = {
+                -- Bautzen = {},
+                Aussig = { { 16.41, 1.00, 8.47 } }
+            }
+        },
+        Aussig = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 16.61, 1.00, 6.36 }, { 16.60, 1.00, 4.92 } },
+            Rail = {
+                -- Zittau = {},
+                -- Praha = {},
+            }
+        }
+    }
+end
+
+--Building and Rail Zone Tables for 3-4 Player Game
+function initBuildingTables34()
+
+    building_zones = {
+        Leipzig = {
+            Building = { { -7.44, 1.00, 19.5 }, { -7.40, 1.00, 18.0 }, { -7.41, 1.00, 16.6 }, { -5.98, 1.00, 19.5 },
+                { -5.95, 1.00, 18.1 }, { -4.52, 1.00, 19.5 }, { -3.09, 1.00, 19.5 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Riesa = { { -1.13, 1.13, 19.57 }, { 0.97, 1.13, 19.57 }, { 2.98, 1.13, 19.57 } },
+                Grimma = { { -3.94, 1.13, 17.66 } }
+            }
+        },
+        Plauen = {
+            Building = { { -7.58, 1.00, 5.3 }, { -7.58, 1.00, 3.9 } },
+            Turbine = { { -7.28, 1.00, 2.6 }, { -7.89, 1.00, 1.8 } },
+            Mine = {},
+            Rail = {
+                Chemnitz = { { -6.27, 1.13, 6.92 }, { -4.74, 1.13, 8.38 }, { -3.15, 1.13, 9.88 } },
+                Joachimsthal = { { -5.49, 1.13, 3.82 }, { -3.43, 1.13, 3.82 }, { -1.35, 1.13, 3.82 } },
+                Karlsbad = { { -5.69, 1.13, 2.30 }, { -3.59, 1.13, 2.17 } }
+            }
+        },
+        Grimma = {
+            Building = { { -1.81, 1.00, 17.0 }, { -0.39, 1.00, 17.0 }, { -1.81, 1.00, 15.5 } },
+            Turbine = { { -4.08, 1.00, 15.9 }, { -3.11, 1.00, 15.4 }, { -3.08, 1.00, 16.5 } },
+            Mine = {},
+            Rail = {
+                Freiberg = { { 1.58, 1.13, 17.01 } },
+                Chemnitz = { { -0.28, 1.13, 15.06 }, { -0.13, 1.13, 12.84 } }
+                -- Leipzig = {},
+            }
+        },
+        Chemnitz = {
+            Building = { { -1.91, 1.00, 13.0 }, { -1.93, 1.00, 11.4 }, { -0.40, 1.00, 10.9 } },
+            Turbine = {},
+            Mine = { { -3.34, 1.00, 12.6 } },
+            Rail = {
+                -- Grimma = {},
+                Marienberg = { { 1.56, 1.13, 10.61 } },
+                Zwickau = { { -1.11, 1.13, 8.91 } }
+                -- Plauen = {},
+            }
+        },
+        Zwickau = {
+            Building = { { 0.39, 1.00, 7.7 }, { -1.10, 1.00, 6.9 }, { -2.55, 1.00, 7.4 }, { -2.41, 1.00, 5.9 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                -- Chemnitz = {},
+                Joachimsthal = { { -0.38, 1.13, 5.31 } }
+            }
+        },
+        Joachimsthal = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 1.55, 1.00, 5.1 }, { 0.50, 1.00, 3.6 }, { 1.80, 1.00, 3.7 } },
+            Rail = {
+                -- Plauen = {},
+                -- Zwickau = {},
+            }
+        },
+        Karlsbad = {
+            Building = { { -2.81, 1.00, 0.4 }, { -1.37, 1.00, 1.1 } },
+            Turbine = {},
+            Mine = { { 0.04, 1.00, 0.4 }, { 1.38, 1.00, 1.1 } },
+            Rail = {
+                Praha = { { 3.09, 1.13, 1.25 }, { 5.31, 1.13, 0.97 }, { 7.37, 1.13, 0.70 } }
+                -- Plauen = {},
+            }
+        },
+        Freiberg = {
+            Building = { { 3.41, 1.00, 16.9 }, { 3.40, 1.00, 15.5 }, { 3.37, 1.00, 14.1 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Riesa = { { 5.25, 1.13, 16.09 }, { 6.63, 1.13, 17.60 } },
+                Marienberg = { { 3.12, 1.13, 12.23 } }
+                -- Grimma = {},
+            }
+        },
+        Marienberg = {
+            Building = { { 3.44, 1.00, 10.4 }, { 3.41, 1.00, 8.8 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                -- Freiberg = {},
+                Dresden = { { 5.34, 1.13, 9.77 }, { 7.20, 1.13, 10.79 } },
+                Brux = { { 5.38, 1.13, 8.00 }, { 7.23, 1.13, 6.88 } },
+                Prebnitz = { { 3.47, 1.13, 6.98 }, { 3.84, 1.13, 4.97 } }
+                -- Chemnitz = {},
+            }
+        },
+        Prebnitz = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 5.65, 1.00, 4.3 }, { 4.15, 1.00, 3.0 }, { 5.46, 1.00, 3.0 } },
+            Rail = {
+                -- Marienberg = {},
+                Praha = { { 7.14, 1.13, 2.88 }, { 9.24, 1.13, 2.56 } }
+            }
+        },
+        Riesa = {
+            Building = { { 4.97, 1.00, 19.5 }, { 6.43, 1.00, 19.6 }, { 7.84, 1.00, 19.5 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Dresden = { { 8.65, 1.13, 17.49 }, { 8.76, 1.13, 15.45 } }
+                -- Freiberg = {},
+                -- Leipzig = {},
+            }
+        },
+        Dresden = {
+            Building = { { 7.36, 1.00, 14.2 }, { 6.27, 1.00, 12.7 }, { 7.77, 1.00, 12.7 }, { 9.23, 1.00, 13.2 },
+                { 9.43, 1.00, 11.7 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                -- Riesa = {},
+                Bautzen = { { 10.72, 1.13, 14.95 } },
+                Glashutte = { { 11.49, 1.13, 11.41 }, { 12.59, 1.13, 9.59 } }
+                -- Marienberg = {},
+
+            }
+        },
+        Brux = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 9.00, 1.00, 8.1 }, { 8.91, 1.00, 6.5 }, { 8.31, 1.00, 5.1 }, { 9.70, 1.00, 5.2 } },
+            Rail = {
+                Glashutte = { { 10.85, 1.13, 6.81 } }
+                -- Marienberg = {},
+            }
+        },
+        Praha = {
+            Building = { { 9.17, 1.00, 0.4 }, { 10.63, 1.00, 0.4 }, { 12.05, 1.00, 0.4 }, { 13.48, 1.00, 0.4 },
+                { 11.30, 1.00, 1.8 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Aussig = { { 13.48, 1.13, 2.75 }, { 15.05, 1.13, 4.12 } }
+                -- Karlsbad = {},
+                -- Prebnitz = {},
+            }
+        },
+        Bautzen = {
+            Building = { { 11.30, 1.00, 16.8 }, { 12.76, 1.00, 15.9 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Gorlitz = { { 14.82, 1.13, 16.06 } },
+                Zittau = { { 13.14, 1.13, 13.99 }, { 13.79, 1.13, 12.08 } }
+                -- Dresden = {},
+            }
+        },
+        Glashutte = {
+            Building = {},
+            Turbine = { { 12.52, 1.00, 7.9 }, { 13.68, 1.00, 7.9 }, { 12.51, 1.00, 6.8 }, { 12.52, 1.00, 5.8 },
+                { 13.68, 1.00, 5.8 } },
+            Mine = {},
+            Rail = {
+                -- Dresden = {},
+                -- Brux = {},
+            }
+        },
+        Gorlitz = {
+            Building = { { 16.80, 1.00, 16.48 }, { 16.81, 1.00, 15.06 }, { 16.85, 1.00, 13.6 } },
+            Turbine = {},
+            Mine = {},
+            Rail = {
+                Zittau = { { 16.90, 1.13, 11.68 } }
+                -- Bautzen = {},
+            }
+        },
+        Zittau = {
+            Building = {},
+            Turbine = { { 15.13, 1.00, 10.9 }, { 14.23, 1.00, 10.3 }, { 15.14, 1.00, 9.7 }, { 16.03, 1.00, 10.3 } },
+            Mine = {},
+            Rail = {
+                -- Gorlitz = {},
+                Aussig = { { 16.56, 1.13, 7.43 } }
+                -- Bautzen = {},
+            }
+        },
+        Aussig = {
+            Building = {},
+            Turbine = {},
+            Mine = { { 16.91, 1.00, 5.3 }, { 16.88, 1.00, 3.7 }, { 16.90, 1.00, 2.3 } },
+            Rail = {
+                -- Zittau = {},
+                -- Praha = {},
+            }
+        }
+    }
+end
+
+----------------Final Scoring---------------------------------------
+--Start Final Scoring Process
+function finalScoring()
+    if game_started == true then
+        scoring_in_progress = true
+        getObjectFromGUID("ca2b26").call("scoringInProgress")
+        
+        finalScoringCalculate()
+
+        Wait.time(function() log(final_scoring_VP) end, .5)
+        Wait.time(function() finalScoringPresentation() end, 1)
+    else
+        broadcastToAll("Game has not started yet!")
+    end
+end
+
+--Start Final Scoring Calculations
+function finalScoringCalculate()
+    
+    final_scoring_VP = {
+        ["InitialVP"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Milestones"] = {
+            ["Urbanization"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Residences"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Factories"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Laboratories"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Mines"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Turbines"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Railways"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Energized Cities"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Zero"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            }
+        },
+        ["UltimateGoal"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Resources"] = {
+            ["Uranium"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Workers"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Thaler"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            }
+        },
+        ["Energized"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Income"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Total"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        }
+    }
+
+    createNetworkGraphs()
+
+    --Calculate Points
+    fs_InitialVP()
+    fs_Milestones()
+    fs_UltimateGoal()
+    fs_Resources()
+    fs_EnergizedBuildings()
+    fs_Income()
+    fs_Total()
+
+    updateScoreCard()
+
+    log(final_scoring_VP)
+end
+
+--Start Final Scoring Presentation
+function finalScoringPresentation()
+    printToAll("")
+    printToAll("")
+    printToAll("")
+    printToAll("--Final Scoring--")
+    
+    getActiveBoards()
+
+    startLuaCoroutine(Global, "fsp_Milestones")
+end
+
+function updateScoreCard()
+    local xml_ids = {"Experiment_", "InitialVP_", "Milestones_", "UltimateGoal_", "Resources_", "Energized_", "Income_", "Total_"}
+    local score_card = getObjectFromGUID("0ab63d")
+    local score_card_xml = score_card.UI.getXmlTable()
+
+    --Players
+    for _, color in ipairs(getActiveBoards()) do
+        local player_steam_name = Player[color].steam_name
+        if player_steam_name == nil then
+            player_steam_name = color
+        end 
+        score_card.UI.setValue("Player_" .. color, player_steam_name)
+    end
+
+    --Experiment
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Experiment_" .. color, getPlayerExperiment(color))    
+    end
+
+    --Initial VP
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("InitialVP_" .. color, final_scoring_VP["InitialVP"][color])    
+    end
+
+    --Milestones
+    local player_milestones_totals = { Yellow = 0, Blue = 0, Red = 0, Teal = 0 }
+    for milestone, milestone_table in pairs(final_scoring_VP["Milestones"]) do
+        for color, VP in pairs(milestone_table) do
+            player_milestones_totals[color] = player_milestones_totals[color] + VP
+        end
+    end
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Milestones_" .. color, player_milestones_totals[color])    
+    end
+        
+    --Ultimate Goal
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("UltimateGoal_" .. color, final_scoring_VP["UltimateGoal"][color])    
+    end
+
+    --Resources
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Resources_" .. color, final_scoring_VP["Resources"]["Uranium"][color] + final_scoring_VP["Resources"]["Workers"][color] + final_scoring_VP["Resources"]["Thaler"][color])
+    end
+
+    --Energized Buildings
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Energized_" .. color, final_scoring_VP["Energized"][color])    
+    end
+
+    --Income
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Income_" .. color, final_scoring_VP["Income"][color])    
+    end
+
+    --Total
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Total_" .. color, final_scoring_VP["Total"][color])    
+    end
+end
+
+--Final Scoring Presentation Milestones
+function fsp_Milestones()
+    local milestone_banner_zones = { getObjectFromGUID("052369"), getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
+    getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
+    getObjectFromGUID("a1ee69") }
+    local milestone_section_zones = { getObjectFromGUID("1f98fb"), getObjectFromGUID("1ce22a"), getObjectFromGUID("e3c9ca"),
+    getObjectFromGUID("6226bb") }
+
+    printToAll("")
+    printToAll("-- 1. Milestones VP--")
+
+    printToAll("Zero Space")
+    for color, VP in pairs(final_scoring_VP["Milestones"]["Zero"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+    waitSeconds(2)
+
+    for _, milestone_section in ipairs(milestone_section_zones) do
+        local milestoneName = getTaggedObjects(milestone_section, "Milestone")[1].getName()
+        printToAll(milestoneName)
+        for color, VP in pairs(final_scoring_VP["Milestones"][milestoneName]) do
+            if setContains(getActiveBoards(), color) then
+                printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+                moveVP(VP, color)
+            end
+        end
+        waitSeconds(2)
+    end
+
+    startLuaCoroutine(Global, "fsp_UltimateGoal")
+    return true
+end
+
+--Final Scoring Presentation Ultimate Goals
+function fsp_UltimateGoal()
+    printToAll("")
+    printToAll("-- 2. Ultimate Goal VP--")
+
+    for color, VP in pairs(final_scoring_VP["UltimateGoal"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+
+    waitSeconds(2)
+    startLuaCoroutine(Global, "fsp_Resources")
+    return true
+end
+
+--Final Scoring Presentation Resources
+function fsp_Resources()
+    printToAll("")
+    printToAll("-- 3. Resouces VP--")
+
+    for resource, color_table in pairs(final_scoring_VP["Resources"]) do
+        printToAll(resource .. ":")
+        for color, VP in pairs(color_table) do
+            if setContains(getActiveBoards(), color) then
+                printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+                moveVP(VP, color)
+            end
+        end
+        waitSeconds(2)
+    end
+
+    -- waitSeconds(2)
+    startLuaCoroutine(Global, "fsp_EnergizedBuildings")
+    return true
+end
+
+--Final Scoring Presentation Energized Buildings
+function fsp_EnergizedBuildings()
+    printToAll("")
+    printToAll("-- 4. Energized Buildings VP--")
+
+    for color, VP in pairs(final_scoring_VP["Energized"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+
+    waitSeconds(2)
+    startLuaCoroutine(Global, "fsp_Income")
+    return true
+end
+
+--Final Scoring Presentation Income
+function fsp_Income()
+    printToAll("")
+    printToAll("-- 5. Income VP--")
+
+    for color, VP in pairs(final_scoring_VP["Income"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+    startLuaCoroutine(Global, "fsp_FinalTotalVP")
+    return true
+end
+
+--Final Scoring Final Totals
+function fsp_FinalTotalVP()
+    printToAll("")
+    printToAll("")
+    printToAll("--Total VP--")
+
+    local final_score_rankings = {}
+    for _, color in ipairs(getActiveBoards()) do
+        table.insert(final_score_rankings, { color, player_VP[color] })
+    end
+
+    table.sort(final_score_rankings, function(a, b) return a[2] > b[2] end)
+    log(final_score_rankings)
+
+    local prev_VP = -1
+    local curr_rank = 1
+    for i, scores in ipairs(final_score_rankings) do
+        if scores[2] < prev_VP then curr_rank = curr_rank + 1 end
+        prev_VP = scores[2]
+        table.insert(scores, curr_rank)
+    end
+
+    for i, scores in ipairs(final_score_rankings) do
+        printToAll(scores[3] .. ". " .. scores[1] .. ": " .. scores[2] .. " VP", scores[1])
+    end
+
+    getObjectFromGUID("ca2b26").call("removeButton")
+    scoring_in_progress = false
+    return true
+end
+
+
+
+--Final Scoring Initial VP
+function fs_InitialVP()
+    for color, vp in pairs(player_VP) do
+        final_scoring_VP["InitialVP"][color] = vp
+    end
+end
+
+--Final Scoring Calculations Milestones
+function fs_Milestones()
+    local milestone_banner_zones = { getObjectFromGUID("052369"), getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
+    getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
+    getObjectFromGUID("a1ee69") }
+
+    local milestone_section_zones = { getObjectFromGUID("1f98fb"), getObjectFromGUID("1ce22a"), getObjectFromGUID("e3c9ca"),
+    getObjectFromGUID("6226bb") }
+
+    --Milestone Calculation: Urbanization
+    function milestoneUrbanization(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = math.floor((#player_buildings[color]["Residential"] +
+                        #player_buildings[color]["Factory"] +
+                        #player_buildings[color]["Laboratory"]) / 2) * multi
+            final_scoring_VP["Milestones"]["Urbanization"][color] = vp + final_scoring_VP["Milestones"]["Urbanization"][color]
+        end
+    end
+    
+    --Milestone Calculation: Residences
+    function milestoneResidences(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Residential"]) * multi
+            final_scoring_VP["Milestones"]["Residences"][color] = vp + final_scoring_VP["Milestones"]["Residences"][color]
+        end
+    end
+    
+    --Milestone Calculation: Factories
+    function milestoneFactories(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Factory"]) * multi
+            final_scoring_VP["Milestones"]["Factories"][color] = vp + final_scoring_VP["Milestones"]["Factories"][color]
+        end
+    end
+    
+    --Milestone Calculation: Laboratories
+    function milestoneLaboratories(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Laboratory"]) * multi
+            final_scoring_VP["Milestones"]["Laboratories"][color] = vp + final_scoring_VP["Milestones"]["Laboratories"][color]
+        end
+    end
+    
+    --Milestone Calculation: Mines
+    function milestoneMines(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Mine"]) * multi
+            final_scoring_VP["Milestones"]["Mines"][color] = vp + final_scoring_VP["Milestones"]["Mines"][color]
+        end
+    end
+    
+    --Milestone Calculation: Turbines
+    function milestoneTurbines(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Turbine"]) * multi
+            final_scoring_VP["Milestones"]["Turbines"][color] = vp + final_scoring_VP["Milestones"]["Turbines"][color]
+        end
+    end
+
+    --Milestone Calculation: Railways
+    function milestoneRailways(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = math.floor((#player_buildings[color]["Rail"]) / 2) * multi
+            final_scoring_VP["Milestones"]["Railways"][color] = vp + final_scoring_VP["Milestones"]["Railways"][color]
+        end
+    end
+    
+    --Milestone Calculation: Energized Cities
+    function milestoneEnergizedCities(marker, multi)
+        local color = getObjectColor(marker)
+        local energized_city_count = 0
+        if color ~= nil then
+            for city, _ in pairs(building_zones) do
+                if #building_zones[city]["Building"] > 0 then
+                    for _, zone_guid in ipairs(building_zones[city]["Building"]) do
+                        if #getTaggedObjects(getObjectFromGUID(zone_guid), "Building") == 1 then
+                            local player_building = getTaggedObjects(getObjectFromGUID(zone_guid), "Building")[1]
+                            if getObjectColor(player_building) == color and isFlipped(player_building) then
+                                energized_city_count = energized_city_count + 1
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+            local vp = energized_city_count * multi
+            final_scoring_VP["Milestones"]["Energized Cities"][color] = vp + final_scoring_VP["Milestones"]["Energized Cities"][color]
+        end
+    end
+
+    for _, milestone_section in ipairs(milestone_section_zones) do
+        local milestone = getTaggedObjects(milestone_section, "Milestone")[1]
+        for _, marker in ipairs(getTaggedObjects(milestone_section, "Star")) do
+            for multi, banner_zone in ipairs(milestone_banner_zones) do
+                if isObjInZone(marker, banner_zone) then
+                    if milestone.getName() == "Urbanization" then
+                        milestoneUrbanization(marker, multi - 1)
+                    elseif milestone.getName() == "Residences" then
+                        milestoneResidences(marker, multi - 1)
+                    elseif milestone.getName() == "Factories" then
+                        milestoneFactories(marker, multi - 1)
+                    elseif milestone.getName() == "Laboratories" then
+                        milestoneLaboratories(marker, multi - 1)
+                    elseif milestone.getName() == "Mines" then
+                        milestoneMines(marker, multi - 1)
+                    elseif milestone.getName() == "Turbines" then
+                        milestoneTurbines(marker, multi - 1)
+                    elseif milestone.getName() == "Railways" then
+                        milestoneRailways(marker, multi - 1)
+                    elseif milestone.getName() == "Energized Cities" then
+                        milestoneEnergizedCities(marker, multi - 1)
+                    end
+                end
+            end
+        end
+    end
+
+    --Zero Space
+    for _, color in ipairs(getActiveBoards()) do
+        local markers = #getTaggedObjects(getObjectFromGUID("052369"), color)
+        local vp = markers * -3
+        final_scoring_VP["Milestones"]["Zero"][color] = vp + final_scoring_VP["Milestones"]["Zero"][color]
+    end
+
+    return true
+end
+
+--Final Scoring Calculations Ultimate Goal
+function fs_UltimateGoal()
+    
+    --Built Cities (A)
+    function ultimateGoalA(color)
+        local city_list = {}
+
+        for building_type, building_table in pairs(player_buildings[color]) do
+            for _, building_obj in ipairs(building_table) do
+                for city, _ in pairs(building_zones) do
+                    if isTileInCity(building_obj, city) then
+                        table.insert(city_list, city)
+                    end
+                end
+            end
+        end
+
+        local city_list_unique = {}
+        local seen = {}
+        for _, value in ipairs(city_list) do
+            if not seen[value] then
+                table.insert(city_list_unique, value)
+                seen[value] = true
+            end
+        end
+
+        local vp = 0
+        if #city_list_unique >= 9 then
+            vp = 21
+        elseif #city_list_unique >= 7 then
+            vp = 10
+        elseif #city_list_unique >= 5 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --10+ Milestone Markers (B)
+    function ultimateGoalB(color)
+        local milestone_banner_zones = { getObjectFromGUID("052369"), getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
+        getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
+        getObjectFromGUID("a1ee69") }
+
+        local marker_10_count = 0
+        marker_10_count = marker_10_count + #getTaggedObjects(milestone_banner_zones[5], color) +
+        #getTaggedObjects(milestone_banner_zones[6], color) + #getTaggedObjects(milestone_banner_zones[7], color)
+        local vp = 0
+        if marker_10_count >= 3 then
+            vp = 21
+        elseif marker_10_count >= 2 then
+            vp = 10
+        elseif marker_10_count >= 1 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Energized Buildings (C)
+    function ultimateGoalC(color)
+        local energized_buildings_count = 0
+
+        for _, building_type in ipairs({"Residential", "Factory", "Laboratory"}) do
+            for _, player_building in ipairs(player_buildings[color][building_type]) do
+                if isFlipped(player_building) then
+                    energized_buildings_count = energized_buildings_count + 1
+                end
+            end
+        end
+
+        local vp = 0
+        if energized_buildings_count >= 8 then
+            vp = 21
+        elseif energized_buildings_count >= 6 then
+            vp = 10
+        elseif energized_buildings_count >= 4 then
+            vp = 4
+        end
+
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Rails (D)
+    function ultimateGoalD(color)
+        local railway_count = #player_buildings[color]["Rail"]
+
+        local vp = 0
+        if railway_count >= 10 then
+            vp = 21
+        elseif railway_count >= 8 then
+            vp = 10
+        elseif railway_count >= 6 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Calculate Points for each player using above functions
+    for color, tech_zone in pairs({ Yellow = "071c20", Blue = "5fa85a", Red = "b8ce9d", Teal = "841174" }) do
+        for _, tech_tile in ipairs(getTaggedObjects(getObjectFromGUID(tech_zone), "Technology")) do
+            if tech_tile.getGUID() == "c2cf98" then
+                ultimateGoalA(color)
+            elseif tech_tile.getGUID() == "0aa734" then
+                ultimateGoalB(color)
+            elseif tech_tile.getGUID(color) == "dedf6e" then
+                ultimateGoalC(color)
+            elseif tech_tile.getGUID() == "d79c74" then
+                ultimateGoalD(color)
+            end
+        end
+    end
+
+    return true
+end
+
+--Final Scoring Calculations Resources
+function fs_Resources()
+    --Urainium
+    for _, color in ipairs(getActiveBoards()) do
+        local uranium_count = 0
+        for _, mine in ipairs(player_buildings[color]["Mine"]) do
+            local mine_zone = mine.getZones()[1]
+            uranium_count = uranium_count + #getTaggedObjects(mine_zone, "Uranium")
+        end
+        local uranium_VP = math.floor(uranium_count / 2)
+        final_scoring_VP["Resources"]["Uranium"][color] = uranium_VP
+    end
+
+    --Workers
+    for color, zone_guid in pairs({ Yellow = "925e71", Blue = "abeb10", Red = "b6df6b", Teal = "e10b72" }) do
+        final_scoring_VP["Resources"]["Workers"][color] = math.floor(#getTaggedObjects(getObjectFromGUID(zone_guid),
+            "Worker") / 2)
+    end
+
+    --Thaler
+    for _, player_thaler_guid in ipairs({ "bde843", "10e0e0", "0e8722", "1a1588" }) do
+        if getObjectFromGUID(player_thaler_guid) then
+            local thaler_object = getObjectFromGUID(player_thaler_guid)
+            local thaler_value = thaler_object.call("getValue")
+            local color = getObjectColor(thaler_object)
+            local vp = math.floor(thaler_value / 5)
+            if color ~= nil then
+                final_scoring_VP["Resources"]["Thaler"][color] = vp
+            end
+        end
+    end
+    return true
+end
+
+--Final Scoring Calculations Energized Buildings
+function fs_EnergizedBuildings()
+    --Final Scoring Calculation: Energized Government Buildings
+    function fs_EnergizedGovernmentVP(tile, multi)
+        if tile then
+            local tile_color = getObjectColor(tile)
+            local tile_network_id = player_city_network_id[getObjectColor(tile)][getObjectCity(tile)]
+            local tile_type = getbuildingType(tile)
+            local VP = 0
+    
+            if tile_network_id ~= nil then
+                for _, city in pairs(player_networks[tile_color][tile_network_id + 1]) do
+                    VP = VP + #city_buildings[city][tile_type]
+                end
+            else return 0
+            end
+    
+            return VP * multi
+        end
+    
+        return 0
+    end
+
+    local building_VP = {
+        --Yellow
+        ["69c58f"] = 1,
+        ["cd0ccf"] = 2,
+        ["2d0c93"] = 2,
+        ["e409ac"] = 3,
+        ["05d86f"] = 4,
+        ["3f1ae0"] = 5,
+        ["5999af"] = 5,
+        ["07f555"] = 6,
+        ["0b8a24"] = 5,
+        ["640afc"] = fs_EnergizedGovernmentVP(getObjectFromGUID("640afc"), 2),
+        ["821ced"] = fs_EnergizedGovernmentVP(getObjectFromGUID("821ced"), 2),
+        ["826162"] = fs_EnergizedGovernmentVP(getObjectFromGUID("826162"), 3),
+        --Blue
+        ["ebf280"] = 1,
+        ["286241"] = 2,
+        ["9de3bc"] = 2,
+        ["0fce27"] = 3,
+        ["7fc044"] = 4,
+        ["ae1a93"] = 5,
+        ["36d57a"] = 5,
+        ["18344e"] = 6,
+        ["4fc0b1"] = 5,
+        ["9c12bd"] = fs_EnergizedGovernmentVP(getObjectFromGUID("9c12bd"), 2),
+        ["4c3173"] = fs_EnergizedGovernmentVP(getObjectFromGUID("4c3173"), 2),
+        ["7835c8"] = fs_EnergizedGovernmentVP(getObjectFromGUID("7835c8"), 3),
+        --Red
+        ["b7f603"] = 1,
+        ["a61f8b"] = 2,
+        ["3ceaf1"] = 2,
+        ["3ce369"] = 3,
+        ["61c707"] = 4,
+        ["43ee49"] = 5,
+        ["07f4e8"] = 5,
+        ["9a0151"] = 6,
+        ["93d783"] = 5,
+        ["4b0823"] = fs_EnergizedGovernmentVP(getObjectFromGUID("4b0823"), 2),
+        ["ff6768"] = fs_EnergizedGovernmentVP(getObjectFromGUID("ff6768"), 2),
+        ["d23bb1"] = fs_EnergizedGovernmentVP(getObjectFromGUID("d23bb1"), 3),
+        --Teal
+        ["c58c0e"] = 1,
+        ["237fdf"] = 2,
+        ["47f6bf"] = 2,
+        ["039923"] = 3,
+        ["88988f"] = 4,
+        ["f92c75"] = 5,
+        ["1d6c5a"] = 5,
+        ["922d4c"] = 6,
+        ["f74d4f"] = 5,
+        ["ae3d33"] = fs_EnergizedGovernmentVP(getObjectFromGUID("ae3d33"), 2),
+        ["da5dce"] = fs_EnergizedGovernmentVP(getObjectFromGUID("da5dce"), 2),
+        ["dfada1"] = fs_EnergizedGovernmentVP(getObjectFromGUID("dfada1"), 3)
+    }
+
+    for color, player_table in pairs(player_buildings) do
+        if color ~= "Neutral" then
+            local vp = 0
+            for tile_type, tiles in pairs(player_table) do
+                for _, tile in ipairs(tiles) do
+                    if isFlipped(tile) and tile.hasTag("Building") then
+                        if isTileInCity(tile, "Praha") then
+                            vp = vp + (building_VP[tile.getGUID()] * 2)
+                        else
+                            vp = vp + building_VP[tile.getGUID()]
+                        end
+                    end
+                end
+            end
+            final_scoring_VP["Energized"][color] = vp
+        end
+    end
+    return true
+end
+
+--Final Scoring Calculations Income
+function fs_Income()
+    for color, table in pairs({
+        Yellow = { "b1d970", "dc00fe", "86471a" },
+        Blue = { "131f33", "3ee34f", "2a8979" },
+        Red = { "28f270", "24f7a6", "2eda8b" },
+        Teal = { "1ece14", "382755", "8624eb" },
+    }) do
+        local vp = 0
+        for i, guid in ipairs(table) do
+            local multi = 0
+            if i == 1 then
+                multi = 3
+            elseif i == 2 then
+                multi = 6
+            elseif i == 3 then
+                multi = 10
+            end
+            vp = vp + (#getTaggedObjects(getObjectFromGUID(guid), "Income") * multi)
+        end
+        final_scoring_VP["Income"][color] = vp
+    end
+    return true
+end
+
+--Final Scoring Total
+function fs_Total()
+
+    --Initial
+    for color, vp in pairs(final_scoring_VP["InitialVP"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+
+    --Milestones
+    for milestone, milestone_table in pairs(final_scoring_VP["Milestones"]) do
+        for color, vp in pairs(milestone_table) do
+            final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]            
+        end
+    end
+
+    --Ultimate Goal
+    for color, vp in pairs(final_scoring_VP["UltimateGoal"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+
+    --Resources
+    for resource, color_table in pairs(final_scoring_VP["Resources"]) do
+        for color, vp in pairs(color_table) do
+            final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+        end
+    end
+
+    --Energized Buildings
+    for color, vp in pairs(final_scoring_VP["Energized"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+
+    --Income
+    for color, vp in pairs(final_scoring_VP["Income"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+end
+
+-------------------Game Utilities------------------------------------
+--Hotkey Functions
+function onScriptingButtonDown(index, color)
+    if DEBUG_MODE == false then return end
+    
+    if index == 1 and game_started == true then finalScoringCalculate() end
+    if index == 2 and game_started == true then createNetworkGraphs() end
+end
+
+--Make VP markers uninteractable
+function makeUninteractable()
+    if DEBUG_MODE == true then return end
+    local guids = {"9ae661", "bf99a3", "fa874a", "0c714b", "1e65a5", "734d9f", "e36700", "9e2374", "2adf5f", "1423da",
+                    "93fcfb", "0b1940", "ca2b26", "6cdd41", "dc1bbb", "300d93", "ff058d", "c7d1cc", "e72595"}
+
+    for _, guid  in ipairs(guids) do
+        if getObjectFromGUID(guid) then
+            getObjectFromGUID(guid).interactable = false
+        end
+    end
+end
+
+--Move VP tokens
+function moveVP(amount, color)
+    local vp_spots = {{-8.69, 3, 20.71}, {-7.30, 3, 20.83}, {-6.48, 3, 20.83}, {-5.66, 3, 20.83}, {-4.87, 3, 20.83},
+                      {-4.05, 3, 20.84}, {-3.25, 3, 20.84}, {-2.42, 3, 20.84}, {-1.62, 3, 20.84}, {-0.80, 3, 20.84},
+                      {0.31, 3, 20.90}, {1.43, 3, 20.84}, {2.24, 3, 20.84}, {3.06, 3, 20.84}, {3.86, 3, 20.84},
+                      {4.68, 3, 20.84}, {5.48, 3, 20.84}, {6.29, 3, 20.84}, {7.11, 3, 20.84}, {7.90, 3, 20.84},
+                      {9.02, 3, 20.89}, {10.14, 3, 20.84}, {10.94, 3, 20.84}, {11.76, 3, 20.84}, {12.58, 3, 20.84},
+                      {13.38, 3, 20.84}, {14.19, 3, 20.84}, {15.00, 3, 20.84}, {15.82, 3, 20.84}, {16.62, 3, 20.84},
+                      {17.99, 3, 20.70}, {18.11, 3, 19.34}, {18.10, 3, 18.53}, {18.11, 3, 17.71}, {18.11, 3, 16.90},
+                      {18.11, 3, 16.09}, {18.11, 3, 15.28}, {18.11, 3, 14.47}, {18.11, 3, 13.66}, {18.11, 3, 12.84},
+                      {18.18, 3, 11.72}, {18.11, 3, 7.15}, {18.11, 3, 6.36}, {18.09, 3, 5.54}, {18.11, 3, 4.74},
+                      {18.11, 3, 3.93}, {18.11, 3, 3.11}, {18.11, 3, 2.29}, {18.11, 3, 1.49}, {18.11, 3, 0.68},
+                      {18.00, 3, -0.71}, {16.62, 3, -0.83}, {15.82, 3, -0.83}, {15.00, 3, -0.83}, {14.19, 3, -0.83},
+                      {13.38, 3, -0.83}, {12.58, 3, -0.83}, {11.76, 3, -0.83}, {10.94, 3, -0.83}, {10.12, 3, -0.83},
+                      {9.02, 3, -0.89}, {7.90, 3, -0.83}, {7.10, 3, -0.83}, {6.29, 3, -0.83}, {5.48, 3, -0.83},
+                      {4.68, 3, -0.83}, {3.86, 3, -0.83}, {3.06, 3, -0.83}, {2.24, 3, -0.83}, {1.43, 3, -0.83},
+                      {0.31, 3, -0.89}, {-0.80, 3, -0.83}, {-1.62, 3, -0.83}, {-2.42, 3, -0.83}, {-3.24, 3, -0.83},
+                      {-4.05, 3, -0.83}, {-4.87, 3, -0.83}, {-5.66, 3, -0.83}, {-6.48, 3, -0.83}, {-7.30, 3, -0.83},
+                      {-8.66, 3, -0.70}, {-8.79, 3, 0.68}, {-8.79, 3, 1.49}, {-8.79, 3, 2.29}, {-8.79, 3, 3.11},
+                      {-8.79, 3, 3.93}, {-8.79, 3, 4.74}, {-8.79, 3, 5.54}, {-8.79, 3, 6.35}, {-8.79, 3, 7.15},
+                      {-8.85, 3, 8.27}, {-8.79, 3, 12.84}, {-8.79, 3, 13.66}, {-8.79, 3, 14.47}, {-8.79, 3, 15.28},
+                      {-8.79, 3, 16.09}, {-8.81, 3, 16.91}, {-8.79, 3, 17.71}, {-8.79, 3, 18.52}, {-8.79, 3, 19.34}}
+
+    local vp_markers = {
+        Yellow = "2adf5f",
+        Blue = "1423da",
+        Red = "93fcfb",
+        Teal = "0b1940"
+    }
+
+    if amount ~= 0 and game_started == true then
+        local current_VP = player_VP[color]
+        local new_VP_index = (current_VP + 1 + amount) % 100
+        if new_VP_index == 0 then
+            new_VP_index = 100
+        end
+        getObjectFromGUID(vp_markers[color]).setPositionSmooth(vp_spots[new_VP_index], false, true)
+        player_VP[color] = player_VP[color] + amount
+        if current_VP < 100 and player_VP[color] >= 100 then
+            give100Token(color)
+        elseif current_VP < 200 and player_VP[color] >= 200 then
+            flip100Token(color)
+        else
+            if current_VP < 70 and player_VP[color] >= 70 then
+                eg_VP() -- Trigger 70VP end game
+            end
+        end
+    end
+end
+
+--Move VP tokens and announce
+function moveVPAnnounce(amount, color)
+    if amount > 0 then
+        printToAll(color .. " Gained " .. amount .. " VP (Total: " .. player_VP[color] + amount .. ")", color)
+    elseif amount < 0 then
+        printToAll(color .. " Lost " .. math.abs(amount) .. " VP(Total: " .. player_VP[color] + amount .. ")", color)
+    end
+    moveVP(amount, color)
+end
+
+--Function Call for player board VP buttons
+function playerBoardMoveVP(params)
+    local color = params[2]
+    local amount = params[1]
+    if game_started == true and scoring_in_progress == false then
+        moveVPAnnounce(amount, color)
+    end
+end
+
+--Give 100+ VP token
+function give100Token(color)
+    local player_100VP_token_positions = { Yellow = { -21.47, 1.03, 0.91 }, Blue = { -1.61, 1.03, -5.00 },
+    Red = { 18.24, 1.03, -5.00 }, Teal = { 38.09, 1.03, 1.05 } }
+    local player_100VP_tokens = { Yellow = "300d93", Blue = "ff058d", Red = "c7d1cc", Teal = "e72595" }
+
+    getObjectFromGUID(player_100VP_tokens[color]).setPositionSmooth(player_100VP_token_positions[color], false, true)
+end
+
+--Flip 100+ VP token
+function flip100Token(color)
+    local player_100VP_tokens = { Yellow = "300d93", Blue = "ff058d", Red = "c7d1cc", Teal = "e72595" }
+    getObjectFromGUID(player_100VP_tokens[color]).flip()
+end
+
+function increaseIncome(params)
+    local color = params[1]
+    local type = params[2]
+
+    local income_markers = {
+        Yellow = {
+            Thaler = "f04197",
+            Workers = "e3d531",
+            VP = "02e34c"
+        },
+        Blue = {
+            Thaler = "aa6dee",
+            Workers = "18137f",
+            VP = "da8a96"
+        },
+        Red = {
+            Thaler = "f33d25",
+            Workers = "726aae",
+            VP = "e09dbb"
+        },
+        Teal = {
+            Thaler = "fe5517",
+            Workers = "bc08ea",
+            VP = "6e9371"
+        }
+    }
+    local player_boards = { Yellow = "9ae661", Blue = "bf99a3", Red = "fa874a", Teal = "0c714b" }
+    local income_amounts = {
+        Thaler = {
+            {4 , 0},
+            {5 , 0},
+            {6 , 0},
+            {7 , 0},
+            {8 , 0},
+            {9 , 0},
+            {9 , 1},
+            {10, 1},
+            {10, 2},
+            {11, 2},
+            {11, 3},
+            {12, 4},
+            {12, 5},
+            {13, 7},
+            {13, 9},
+        },
+        Workers = {
+            {2, 0},
+            {2, 0},
+            {3, 0},
+            {3, 0},
+            {3, 1},
+            {4, 1},
+            {4, 2},
+            {4, 3},
+            {4, 4},
+            {5, 4},
+            {5, 5},
+            {5, 6},
+            {5, 7},
+            {5, 8},
+            {5, 10},
+        },
+        VP = {
+            {0 , 0},
+            {1 , 0},
+            {2 , 0},
+            {3 , 0},
+            {4 , 0},
+            {5 , 0},
+            {6 , 0},
+            {7 , 0},
+            {8 , 0},
+            {9 , 0},
+            {11, 0},
+            {13, 0},
+            {15, 0},
+            {18, 0},
+            {21, 0},
+        }
+    }
+    local income_X_positions = {-45, -40, -35, -30, -25, -15, -10, -5, 0, 5, 10, 15, 20, 30, 35}
+
+    local player_board = getObjectFromGUID(player_boards[color])
+    local tracker = getObjectFromGUID(income_markers[color][type])
+    
+    local trackerX = round(tracker.getPosition().x - player_board.getPosition().x, 1)
+    trackerX = math.floor((trackerX * 10) / 5 + 0.5) * 5 
+
+
+    -- TODO code for VP when at end of track
+
+    if(trackerX < 35) then
+        tracker.setPositionSmooth(Vector(tracker.getPosition().x+0.57, 2, tracker.getPosition().z), false, true)
+        printToAll(color .. " Increased " .. type .. " Income by 1", color)
+    else
+        printToAll(color .. " Is At Maximum " .. type .. " Income", color)
+        moveVPAnnounce(1, color)
+    end
+    
+end
+
+-------------------Scripting Utilities------------------------------------
+--Wait time in seconds
+function waitSeconds(seconds)
+    local startTime = os.time()
+
+    while os.time() - startTime < seconds do
+        coroutine.yield()
+    end
+end
+
+--Check if table contains key
+function setContains(set, key)
+    for _, element in ipairs(set) do
+        if element == key then return true end
+    end
+    return false
+end
+
+--round function
+function round(num, dec)
+    local mult = 10^(dec or 0)
+    return math.floor(num * mult + 0.5) / mult
+end
+
+--Check if tile is in city
+function isObjInZone(obj, zone)
+    local guid = obj.getGUID()
+    for i, o in pairs(zone.getObjects()) do
+        if o.getGUID() == guid then return true end
+    end
+    return false
+end
+
+--Check if tile is flipped
+function isFlipped(tile)
+    local tileZRotation = tile.getRotation().z
+    if tileZRotation > 179 and tileZRotation < 181 then
+        return true
+    end
+    return false
+end
+
+--Get all objects in zone with tag
+function getTaggedObjects(zone, tag)
+    local taggedObjects = {}
+    if zone ~= nil then
+        for _, obj in ipairs(zone.getObjects()) do
+            if obj then
+                if obj.hasTag(tag) then
+                    table.insert(taggedObjects, obj)
+                end
+            end
+        end
+    end
+    return taggedObjects
+end
+
+--Get object color
+function getObjectColor(object)
+    for _, color in ipairs({ "Yellow", "Blue", "Red", "Teal", "Neutral" }) do
+        if object.hasTag(color) then return color end
+    end
+    return nil
+end
+
+--Get list of active boards
+function getActiveBoards()
+    local active_boards = {}
+    for color, board_guid in pairs({ Yellow = "9ae661", Blue = "bf99a3", Red = "fa874a", Teal = "0c714b" }) do
+        if getObjectFromGUID(board_guid) then
+            table.insert(active_boards, color)
+        end
+    end
+    return active_boards
+end
+
+--Get building type
+function getbuildingType(object)
+    if object then
+        for _, type in ipairs({ "Rail", "Residential", "Factory", "Laboratory", "Turbine", "Mine", "Worker" }) do
+            if object.hasTag(type) then return type end
+        end
+    end
+    return nil
+end
+
+--Get city of tile
+function getObjectCity(obj)
+    if obj then
+        for city, building_types in pairs(building_zones) do
+            for building_type, type_table in pairs(building_types) do
+                if building_type ~= "Rail" then
+                    for _, building_zone in ipairs(type_table) do
+                        if isObjInZone(obj, getObjectFromGUID(building_zone)) then return city end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--Retrieve players Experiment Letter
+function getPlayerExperiment(color)
+    local tech_zones = {Yellow = "071c20", Blue = "5fa85a", Red = "b8ce9d", Teal = "841174"}
+    local tech_zone = getObjectFromGUID(tech_zones[color])
+    local experiment = getTaggedObjects(tech_zone, "Experiment")[1]
+
+    if experiment ~= nil then
+        return experiment.getName()
+    else return ""
+    end
+end
+
+--Check if tile is in city
+function isTileInCity(tile, city)
+    for city_tile_type, city_tile_type_table in pairs(building_zones[city]) do
+        for _, city_zone in ipairs(city_tile_type_table) do
+            for _, city_tile in ipairs(getTaggedObjects(getObjectFromGUID(city_zone), "Building")) do
+                if tile.getGUID() == city_tile.getGUID() then return true end
+            end
+            for _, city_tile in ipairs(getTaggedObjects(getObjectFromGUID(city_zone), "Mine")) do
+                if tile.getGUID() == city_tile.getGUID() then return true end
+            end
+            for _, city_tile in ipairs(getTaggedObjects(getObjectFromGUID(city_zone), "Turbine")) do
+                if tile.getGUID() == city_tile.getGUID() then return true end
+            end
+        end
+    end
+    return false
+end
+
+
+-------------------Networks------------------------------------
+--Create Player and City building tables
+function createBuildingTable()
+    player_buildings = {
+        Yellow = {
+            Rail = {},
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Blue = {
+            Rail = {},
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Red = {
+            Rail = {},
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Teal = {
+            Rail = {},
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Neutral = {
+            Rail = {},
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+    }
+
+    city_buildings = {
+        Leipzig = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Plauen = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Grimma = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Chemnitz = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Zwickau = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Joachimsthal = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Karlsbad = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Freiberg = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Marienberg = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Prebnitz = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Riesa = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Dresden = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Brux = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Praha = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Bautzen = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Glashutte = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Gorlitz = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Zittau = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        },
+        Aussig = {
+            Residential = {},
+            Factory = {},
+            Laboratory = {},
+            Turbine = {},
+            Mine = {}
+        }
+    }
+
+    -- Buildings, Mines and Turbines
+    for city, building_type_table in pairs(building_zones) do
+        for type, zone_table in pairs(building_type_table) do
+            if type ~= "Rail" then
+                for _, zone_guid in ipairs(zone_table) do
+                    for _, building_obj in ipairs(getObjectFromGUID(zone_guid).getObjects()) do
+                        local color = getObjectColor(building_obj)
+                        local building_type = getbuildingType(building_obj)
+                        if color ~= nil and building_type ~= nil then
+                            table.insert(player_buildings[color][building_type], building_obj)
+                            table.insert(city_buildings[city][building_type], building_obj)
+                        end
+                    end
+                end
+            elseif type == "Rail" then
+                for _, rail_table in pairs(zone_table) do
+                    for _, rail_zone in ipairs(rail_table) do
+                        for _, building_obj in ipairs(getObjectFromGUID(rail_zone).getObjects()) do
+                            local color = getObjectColor(building_obj)
+                            local building_type = "Rail"
+                            if color ~= nil and building_type ~= nil then
+                                table.insert(player_buildings[color][building_type], building_obj)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+--Create Player Network Graphs
+function createNetworkGraphs()
+    createBuildingTable()
+    player_city_network_id = {}
+    player_networks = {}
+
+
+    --Add Rails
+    for _, color in ipairs(getActiveBoards()) do
+        local graph_ = graph.create(0)
+
+        for building_type, building_type_table in pairs(player_buildings[color]) do
+            if building_type ~= "Rail" then
+                for _, building in ipairs(building_type_table) do
+                    graph_:addVertexIfNotExists(getObjectCity(building))
+                end
+            end
+        end
+
+        for start_city, start_city_table in pairs(building_zones) do
+            for end_city, rail_zone_table in pairs(start_city_table["Rail"]) do
+                local completed_rail = true
+                local own_rail = false
+                for _, rail_zone in ipairs(rail_zone_table) do
+                    if #getTaggedObjects(getObjectFromGUID(rail_zone), "Worker") == 0 then
+                        completed_rail = false
+                    end
+                    if #getTaggedObjects(getObjectFromGUID(rail_zone), "Worker") == 1 and #getTaggedObjects(getObjectFromGUID(rail_zone), color) == 1 then
+                        own_rail = true
+                    end
+                end
+                if completed_rail == true and own_rail == true then
+                    graph_:addEdge(start_city, end_city)
+                end
+            end
+        end
+        local connected = ConnectedComponents.create()
+        connected:run(graph_)
+        player_city_network_id[color] = connected["id"]
+        player_networks[color] = reverseConnectionPair(connected)
+    end
+    log(player_networks)
+    -- log(player_city_network_id)
+end
+
+--Invert network ID connection pair
+function reverseConnectionPair(connections)
+    local player_networks = {}
+    for i = 1, connections["count"], 1 do
+        player_networks[i] = {}
+    end
+    -- log(player_networks)
+    for city, network in pairs(connections["id"]) do
+        table.insert(player_networks[network + 1], city)
+    end
+    return player_networks
+end
+
+-------------------Recharge------------------------------------
+--Earn Income for player
+function earnIncome(params)
+    local color = params[1]
+    local income_markers = {
+        Yellow = {
+            Thaler = "f04197",
+            Workers = "e3d531",
+            VP = "02e34c"
+        },
+        Blue = {
+            Thaler = "aa6dee",
+            Workers = "18137f",
+            VP = "da8a96"
+        },
+        Red = {
+            Thaler = "f33d25",
+            Workers = "726aae",
+            VP = "e09dbb"
+        },
+        Teal = {
+            Thaler = "fe5517",
+            Workers = "bc08ea",
+            VP = "6e9371"
+        }
+    }
+    local player_action_tiles_zones = {Yellow = "2a3cde", Blue = "dfa310", Red = "0816fb", Teal = "0eb847"}
+    local player_boards = { Yellow = "9ae661", Blue = "bf99a3", Red = "fa874a", Teal = "0c714b" }
+    local player_thaler = { Yellow = "bde843", Blue = "10e0e0", Red = "0e8722", Teal = "1a1588" }
+    local income_amounts = {
+        Thaler = {
+            {4 , 0},
+            {5 , 0},
+            {6 , 0},
+            {7 , 0},
+            {8 , 0},
+            {9 , 0},
+            {9 , 1},
+            {10, 1},
+            {10, 2},
+            {11, 2},
+            {11, 3},
+            {12, 4},
+            {12, 5},
+            {13, 7},
+            {13, 9},
+        },
+        Workers = {
+            {2, 0},
+            {2, 0},
+            {3, 0},
+            {3, 0},
+            {3, 1},
+            {4, 1},
+            {4, 2},
+            {4, 3},
+            {4, 4},
+            {5, 4},
+            {5, 5},
+            {5, 6},
+            {5, 7},
+            {5, 8},
+            {5, 10},
+        },
+        VP = {
+            {0 , 0},
+            {1 , 0},
+            {2 , 0},
+            {3 , 0},
+            {4 , 0},
+            {5 , 0},
+            {6 , 0},
+            {7 , 0},
+            {8 , 0},
+            {9 , 0},
+            {11, 0},
+            {13, 0},
+            {15, 0},
+            {18, 0},
+            {21, 0},
+        }
+    }
+    local income_X_positions = {-45, -40, -35, -30, -25, -15, -10, -5, 0, 5, 10, 15, 20, 30, 35}
+
+    local player_board = getObjectFromGUID(player_boards[color])
+    local player_thaler_income = getObjectFromGUID(income_markers[color]["Thaler"])
+    local player_worker_income = getObjectFromGUID(income_markers[color]["Workers"])
+    local player_VP_income = getObjectFromGUID(income_markers[color]["VP"])
+    local player_tile_count = #getTaggedObjects(getObjectFromGUID(player_action_tiles_zones[color]), "Action")
+    
+    local thalerX = round(player_thaler_income.getPosition().x - player_board.getPosition().x, 1)
+    local workerX = round(player_worker_income.getPosition().x - player_board.getPosition().x, 1)
+    local VPX = round(player_VP_income.getPosition().x - player_board.getPosition().x, 1)
+    thalerX = math.floor((thalerX*10) / 5 + 0.5) * 5 
+    workerX = math.floor((workerX*10) / 5 + 0.5) * 5
+    VPX = math.floor((VPX*10) / 5 + 0.5) * 5
+    local thaler_income_index = 0
+    local worker_income_index = 0
+    local VP_income_index = 0
+    local thaler_income = 0
+    local worker_income = 0
+    local VP_income = 0
+
+
+    for i, value in ipairs(income_X_positions) do
+        if value == thalerX then
+            thaler_income_index = i
+        end
+        if value == workerX then
+            worker_income_index = i
+        end
+        if value == VPX then
+            VP_income_index = i
+        end
+    end
+
+    local action_index = player_tile_count * 2
+
+    -- printToAll("Thaler X: " .. thalerX)
+    -- printToAll("Worker X: " .. workerX)
+    -- printToAll("VP X: " .. VPX)
+    -- printToAll("")
+    -- printToAll("Thaler Index: " .. thaler_income_index)
+    -- printToAll("Worker Index: " .. worker_income_index)
+    -- printToAll("VP Index: " .. VP_income_index)
+    -- printToAll("Action Index: " .. action_index)
+    -- printToAll("------------------------------------------")
+    
+    if action_index > 0 then
+        thaler_income = income_amounts["Thaler"][math.min(thaler_income_index, action_index)][1]
+        worker_income = income_amounts["Workers"][math.min(worker_income_index, action_index)][1]
+        VP_income = income_amounts["VP"][math.min(VP_income_index, action_index)][1] 
+                        + income_amounts["Thaler"][math.min(thaler_income_index, action_index)][2] 
+                        + income_amounts["Workers"][math.min(worker_income_index, action_index)][2]
+    else
+        thaler_income = income_amounts["Thaler"][1][1]
+        worker_income = income_amounts["Workers"][1][1]
+        VP_income = income_amounts["VP"][1][1] + income_amounts["Thaler"][1][2] + income_amounts["Workers"][1][2]
+    end  
+    
+    printToAll("")
+    printToAll(color .. " Income:", color)
+    getObjectFromGUID(player_thaler[color]).call("addValue", {thaler_income})
+    Wait.Time(function() gainWorkers(color, worker_income) end, 1)
+    Wait.Time(function() moveVPAnnounce(VP_income, color) end, 3)
+    
+    
+    -- log("Action Tile index: " .. action_index)
+    -- log("Thaler Income: " .. thaler_income)
+    -- log("Worker Income: " .. worker_income)
+    -- log("VP Income: " .. VP_income)
+
+end
+
+--Gives player color workers
+function gainWorkers(color, amount)
+    local player_worker_bags = { Yellow = "90e1e6", Blue = "ead5a4", Red = "f6a9c5", Teal = "f46e4a" }
+    getObjectFromGUID(player_worker_bags[color]).call("gainWorkers", {amount})
+end
+
+--Retrieve action tiles from above player board to hand
+function retrieveActionTiles(params)
+    local color = params[1]
+    local player_action_tiles_zones = {Yellow = "2a3cde", Blue = "dfa310", Red = "0816fb", Teal = "0eb847"}
+    local player_tiles = getTaggedObjects(getObjectFromGUID(player_action_tiles_zones[color]), "Action")
+    for _, tile in ipairs(player_tiles) do
+        tile.deal(1, color)
+    end
+end

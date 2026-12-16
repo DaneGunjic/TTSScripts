@@ -1,0 +1,2022 @@
+-- Game setup orchestration for the Nucleum project.
+
+function removeFromSetupCard(removeTarget)
+    local i = 1
+    while i <= #remainsetupcard do
+        if remainsetupcard[i] == removeTarget then
+            table.remove(remainsetupcard, i)
+        else
+            i = i + 1
+        end
+    end
+end
+
+function startGame()
+    for _,obj in ipairs(getAllObjects()) do
+        if obj.hasTag("UI") then obj.destruct() end
+    end
+    Notes.setNotes("")
+
+    local t = {"Yellow","Blue","Red","Teal",}
+    seatedPlayers = {}
+    unseatedPlayers = {}
+
+    for _,color in ipairs(t) do
+        if Player[color].seated then
+            table.insert(seatedPlayers,color)
+        else
+            table.insert(unseatedPlayers,color)
+        end
+    end
+    if #seatedPlayers~=PLAYER_COUNT then
+        seatedPlayers = {}
+        unseatedPlayers = {}
+        for i=1,PLAYER_COUNT do
+            table.insert(seatedPlayers,t[i])
+        end
+        for i=PLAYER_COUNT+1,4 do
+            table.insert(unseatedPlayers,t[i])
+        end
+    end
+
+    for _,obj in ipairs(getAllObjects()) do
+        for _,color in ipairs(unseatedPlayers) do
+            if obj.hasTag(color) then obj.destruct() end
+        end
+    end
+
+    local b = getObjectFromGUID('6cdd41')
+    local s = getObjectFromGUID('ca2b26')
+    if FLAGS.USE_AUSTRALIA then
+        if FLAGS.USE_COP then
+            s = s.setState(3)
+        else 
+            s = s.setState(2)
+        end
+        if PLAYER_COUNT<3 then
+            b = b.setState(4)
+        else
+            b = b.setState(3)
+        end
+        
+    else
+        if FLAGS.USE_COP then
+            s = s.setState(3)
+        end
+        if PLAYER_COUNT<3 then
+            b = b.setState(2)
+        end 
+    end
+    
+    Wait.condition(continueSetup, function() return not b.loading_custom end)
+
+end
+
+function continueSetup()
+    --setup droppin
+    getSnapTable()
+
+    --unlock tokens
+    for _,obj in ipairs(getAllObjects()) do
+        if obj.hasTag("Unlock") then
+            obj.setLock(false)
+        end
+    end
+
+    --delete tooltips
+    if FLAGS.USE_AUSTRALIA then
+        if PLAYER_COUNT < 3 then
+            for _,obj in ipairs(getAllObjects()) do
+                if obj.hasTag('Four') then obj.destruct() end
+                if obj.hasTag('FourA') then obj.destruct() end
+                if obj.hasTag('Two') then obj.destruct() end
+            end
+        else
+            for _,obj in ipairs(getAllObjects()) do
+                if obj.hasTag('Four') then obj.destruct() end
+                if obj.hasTag('Two') then obj.destruct() end
+                if obj.hasTag('TwoA') then obj.destruct() end
+            end
+        end
+       
+    else
+        if PLAYER_COUNT < 3 then
+            for _,obj in ipairs(getAllObjects()) do
+                if obj.hasTag('Four') then obj.destruct() end
+                if obj.hasTag('FourA') then obj.destruct() end
+                if obj.hasTag('TwoA') then obj.destruct() end
+            end
+        else
+            for _,obj in ipairs(getAllObjects()) do
+                if obj.hasTag('FourA') then obj.destruct() end
+                if obj.hasTag('Two') then obj.destruct() end
+                if obj.hasTag('TwoA') then obj.destruct() end
+            end
+        end
+    end
+
+    setupEndGameCondition()
+
+    if FLAGS.USE_COP then
+        getObjectFromGUID('7c4b50').destruct()
+    else
+        getObjectFromGUID('779b8c').destruct()
+    end
+
+    setupCoal()
+    setupActionTiles()
+    setupContracts()
+
+    --setup milestones
+    local b = getObjectFromGUID('cabe1b')
+    local posTable = {
+        Vector({-18.05, 1.13, 17.83}),
+        Vector({-18.05, 1.13, 12.47}),
+        Vector({-18.05, 1.13, 7.49}),
+        Vector({-18.05, 1.13, 2.36}),
+    }
+    local ship = getObjectFromGUID('8815be')
+    if FLAGS.USE_AUSTRALIA then
+        b.putObject(ship)
+    else
+        ship.destruct()
+    end
+    for _,pos in ipairs(posTable) do
+        local o = b.takeObject({position=pos})
+        o.setLock(true)
+        o.setRotation({0,180,0})
+    end
+    b.destruct()
+
+    if FLAGS.USE_AUSTRALIA then
+        if PLAYER_COUNT<3 then
+            shiftPowerPlants2a()
+        else
+            shiftPowerPlants4a()
+        end
+        getObjectFromGUID('10956b').destruct()
+    else
+        if PLAYER_COUNT<3 then
+            shiftPowerPlants2()
+        else
+            shiftPowerPlants4()
+        end
+        getObjectFromGUID('30fb86').destruct()
+        getObjectFromGUID('511d72').destruct()
+    end
+
+    setupCards()
+    
+    if FLAGS.USE_COP then
+        local b1 = getObjectFromGUID('bd87a5')
+        local b2 = getObjectFromGUID('ed5edc')
+        local b3 = getObjectFromGUID('387023')
+        local b4 = getObjectFromGUID('db9b88')
+        b1.takeObject({
+            callback_function = function(spawnedObject)
+                spawnedObject.lock()
+            end,
+            position=Vector({20.22, 1.13, 18.62}),
+            rotation=Vector({0.00, 180.00, 0.00}),
+        })
+        b2.takeObject({
+            callback_function = function(spawnedObject)
+                spawnedObject.lock()
+            end,
+            position=Vector({20.21, 1.13, 13.49}),
+            rotation=Vector({0.00, 180.00, 0.00}),
+        })
+        b3.takeObject({
+            callback_function = function(spawnedObject)
+                spawnedObject.lock()
+            end,
+            position=Vector({20.21, 1.13, 8.33}),
+            rotation=Vector({0.00, 180.00, 0.00}),
+        })
+        b4.takeObject({
+            callback_function = function(spawnedObject)
+                spawnedObject.lock()
+            end,
+            position=Vector({20.21, 1.13, 3.18}),
+            rotation=Vector({0.00, 180.00, 0.00}),
+        })
+        local party = {
+            {position = Vector({20.18, 1.46, 17.84}), sposition = Vector({20.17, 1.46, 16.57}), isempty = true},
+            {position = Vector({20.18, 1.46, 12.72}), sposition = Vector({20.17, 1.46, 11.45}), isempty = true},
+            {position = Vector({20.18, 1.46, 7.53}), sposition = Vector({20.18, 1.46, 6.26}), isempty = true},
+            {position = Vector({20.18, 1.46, 2.40}), sposition = Vector({20.18, 1.46, 1.13}), isempty = true}
+        }
+        local firstselectedNdx
+        repeat
+            local randomIndex = math.random(1, #remainsetupcard)
+            firstselectedNdx = remainsetupcard[randomIndex]
+            table.remove(remainsetupcard, randomIndex)
+        until firstselectedNdx ~= "13"
+        local firstndx = tonumber(firstselectedNdx)
+        local firstndxnum = getIndexNumber(firstndx)
+        local firstindex = firstndxnum
+        while not party[firstindex].isempty do
+            firstindex = firstindex + 1
+            if firstindex > #party then
+                firstindex = 1
+            end
+        end
+        party[firstindex].isempty = false
+        local pz = getObjectFromGUID('c9f6aa')
+        pz.setPositionSmooth(party[firstindex].sposition)
+        local p2 = getObjectFromGUID('96572c')
+        p2.setPositionSmooth(party[firstindex].position)
+
+        local secondselectedNdx
+        repeat
+            local randomIndex = math.random(1, #remainsetupcard)
+            secondselectedNdx = remainsetupcard[randomIndex]
+            table.remove(remainsetupcard, randomIndex)
+        until secondselectedNdx ~= "13"
+        local secondndx = tonumber(secondselectedNdx)
+        local secondndxnum = getIndexNumber(secondndx)
+        local secondindex = secondndxnum
+        while not party[secondindex].isempty do
+            secondindex = secondindex + 1
+            if secondindex > #party then
+                secondindex = 1
+            end
+        end
+        party[secondindex].isempty = false
+        local p3 = getObjectFromGUID('7967f4')
+        p3.setPositionSmooth(party[secondindex].position)
+
+        local thirdselectedNdx
+        repeat
+            local randomIndex = math.random(1, #remainsetupcard)
+            thirdselectedNdx = remainsetupcard[randomIndex]
+            table.remove(remainsetupcard, randomIndex)
+        until thirdselectedNdx ~= "13"
+        local thirdndx = tonumber(thirdselectedNdx)
+        local thirdndxnum = getIndexNumber(thirdndx)
+        local thirdindex = thirdndxnum
+        while not party[thirdindex].isempty do
+            thirdindex = thirdindex + 1
+            if thirdindex > #party then
+                thirdindex = 1
+            end
+        end
+        party[thirdindex].isempty = false
+        local p4 = getObjectFromGUID('481f9c')
+        p4.setPositionSmooth(party[thirdindex].position)
+
+        local w1 = getObjectFromGUID('f6a9c5')
+        local w2 = getObjectFromGUID('f46e4a')
+        local w3 = getObjectFromGUID('90e1e6')
+        local w4 = getObjectFromGUID('ead5a4')
+        if w1 ~= nil then
+            w1.putObject(getObjectFromGUID('49671c'))
+            w1.putObject(getObjectFromGUID('825790'))
+        end
+        if w2 ~= nil then
+            w2.putObject(getObjectFromGUID('05a4ce'))
+            w2.putObject(getObjectFromGUID('d25872'))
+        end
+        if w3 ~= nil then
+            w3.putObject(getObjectFromGUID('65dda2'))
+            w3.putObject(getObjectFromGUID('891b9f'))
+        end
+        if w4 ~= nil then
+            w4.putObject(getObjectFromGUID('8d4f01'))
+            w4.putObject(getObjectFromGUID('2cd366'))
+        end
+    else    
+        multiDestruct({'e889b2','4517a9',
+        'c9f6aa','96572c','7967f4','481f9c',
+        '49671c','825790',
+        '05a4ce','d25872',
+        '65dda2','891b9f',
+        '8d4f01','2cd366',
+    })
+    end
+    getObjectFromGUID('bd87a5').destruct()
+    getObjectFromGUID('ed5edc').destruct()
+    getObjectFromGUID('387023').destruct()
+    getObjectFromGUID('db9b88').destruct()
+    if FLAGS.USE_SHUFFLE then
+        if FLAGS.USE_AUSTRALIA then
+            shuffleNucBonusesA()
+        else
+            shuffleNucBonuses()
+        end
+    else
+        getObjectFromGUID('a48e13').destruct()
+        getObjectFromGUID('1b93f9').destruct()
+    end
+
+    if FLAGS.USE_FRAGMENT then
+        shiftFragments()
+        local fragmentAssetTable = {
+            ["Yellow"] = {'8056d5',},
+            ["Blue"] = {'d44577',},
+            ["Red"] = {'04112c',},
+            ["Teal"] = {'c70d51',},
+        }
+        for _,color in ipairs(unseatedPlayers) do
+            multiDestruct(fragmentAssetTable[color])
+        end
+    else
+        multiDestruct({'5b146a','8056d5','d44577','04112c','c70d51'})
+    end
+   
+    local coalMineAndShipAssetTable = {
+        ["Yellow"] = {'dbe97d','9a7ee9','c9e87f','df668f','7fc5ca'},
+        ["Blue"] = {'90778a','a143af','a5bc8c','574e8f','57c86b'},
+        ["Red"] = {'90347a','0704e9','25ee6f','f0b2b0','90c469'},
+        ["Teal"] = {'4c86c8','a1c538','c0e7ce','586d0a','1d15f3'},
+    }
+    --delete ship action
+    local shipActionGuid  = {'29f849','679f02','8beef5','e8fa2f','155200','0df040'}
+    if FLAGS.USE_AUSTRALIA then
+        for _,color in ipairs(unseatedPlayers) do
+            multiDestruct(coalMineAndShipAssetTable[color])
+        end
+    else
+        multiDestruct(shipActionGuid)
+        for _,guidlist in pairs(coalMineAndShipAssetTable) do
+            multiDestruct(guidlist)
+        end
+    end
+
+    --delete party action or not
+    local partyActionGuid  = {'5b96d9','a1bdfc','d52f32','c822a7','437fc4',}
+    local replaceActionGuid  = {'85356a','cad916','4ed64d','25096e','80f0a8',}
+    if FLAGS.USE_COP then
+        multiDestruct(replaceActionGuid)
+    else
+        multiDestruct(partyActionGuid)
+    end
+
+    createExperimentButtons()
+
+    --starting player
+    local sp = seatedPlayers[math.random(1,#seatedPlayers)]
+    broadcastToAll(sp .. ' is the starting player', sp)
+    getObjectFromGUID('85ce05').deal(1, sp)
+
+    -- broadcast remaining setup
+    broadcastToAll("In reverse turn order, click the button to select an experiment board.")
+
+    -- End-game / refill state, turn order, and game start flag.
+    init()
+    Turns.enable = true
+    Turns.pass_turns = false
+    Turns.order = {"Teal", "Red", "Blue", "Yellow"}
+    Turns.type = 1
+    if Player[sp].seated then
+        Turns.turn_color = sp
+    end
+    Wait.time(function() game_started = true end, 3)
+end
+
+function shiftFragments()
+    shiftBoard(getObjectFromGUID('1451ae'),getObjectFromGUID('5b146a'),Vector({-14.45, 0.98, 22.95}))
+end
+
+function shuffleNucBonuses()
+    local bag = getObjectFromGUID('a48e13')
+
+    local posTable = nil
+    if PLAYER_COUNT < 3 then
+        posTable = {
+            Vector({-3.47, 1.08, 14.56}),
+            Vector({-5.90, 1.08, 4.41}),
+            Vector({11.78, 1.08, 10.12}),
+            Vector({16.07, 1.08, 10.16}),
+        }
+    else
+        posTable = {
+            Vector({-3.49, 1.08, 14.49}),
+            Vector({-6.89, 1.08, 1.22}),
+            Vector({13.51, 1.08, 6.73}),
+            Vector({15.79, 1.08, 8.72}),
+        }
+    end
+
+    for _,pos in ipairs(posTable) do
+        local o = bag.takeObject({position=pos})
+        o.setLock(true)
+        o.setRotation({0,180,0})
+    end
+    bag.destruct()
+    getObjectFromGUID('1b93f9').destruct()
+end
+
+function shuffleNucBonusesA()
+    local bag = getObjectFromGUID('1b93f9')
+
+    local posTable = nil
+    if PLAYER_COUNT < 3 then
+        posTable = {
+            Vector({-2.66, 1.08, 1.55}),
+            Vector({-0.76, 1.08, 7.00}),
+            Vector({5.58, 1.08, 17.06}),
+            Vector({8.23, 1.08, 12.42}),
+        }
+    else
+        posTable = {
+            Vector({-3.76, 1.08, 1.62}),
+            Vector({-0.59, 1.08, 6.99}),
+            Vector({5.36, 1.08, 17.07}),
+            Vector({10.04, 1.08, 12.37}),
+        }
+    end
+
+    for _,pos in ipairs(posTable) do
+        local o = bag.takeObject({position=pos})
+        o.setLock(true)
+        o.setRotation({0,180,0})
+    end
+    bag.destruct()
+    getObjectFromGUID('a48e13').destruct()
+end
+
+function createExperimentButtons()
+    TAKE_COUNT = PLAYER_COUNT
+
+    local t = {
+        getObjectFromGUID('942a46'),
+        getObjectFromGUID('e41c9f'),
+        getObjectFromGUID('39e7f3'),
+        getObjectFromGUID('e93634'),
+
+        getObjectFromGUID('a56ebc'),
+        getObjectFromGUID('fc8a58'),
+        getObjectFromGUID('a840e2'),
+        getObjectFromGUID('31aa80'),
+
+        getObjectFromGUID('83bb41'),
+        getObjectFromGUID('b26e7e'),
+        getObjectFromGUID('3ead5c'),
+        getObjectFromGUID('5681bc'),
+
+        getObjectFromGUID('b9f3b1'),
+        getObjectFromGUID('8a25b6'),
+        getObjectFromGUID('4f498c'),
+        getObjectFromGUID('638711'),
+    }
+
+    for i=1,16 do
+        local obj = t[i]
+        if obj then
+            local str = obj.getTags()[1]
+            obj.createButton({
+                position={0,0.51,0},
+                color = str,
+                click_function = 'takeExperiment',
+                tooltip = 'Assign the experiment board to the player ' .. str .. '.',
+                width = 1750,
+                height = 750,
+            })
+        end
+    end
+
+    if FLAGS.USE_COP then
+        local t2 = {
+            getObjectFromGUID('f05b4a'),
+            getObjectFromGUID('b43b3e'),
+            getObjectFromGUID('dd0df5'),
+            getObjectFromGUID('442db2'),
+        }
+        for i=1,4 do
+            local obj = t2[i]
+            if obj then
+                local str = obj.getTags()[1]
+                obj.createButton({
+                    position={0,0.51,0},
+                    color = str,
+                    click_function = 'takeExperiment',
+                    tooltip = 'Assign the experiment board to the player ' .. str .. '.',
+                    width = 1750,
+                    height = 750,
+                })
+            end
+        end
+    end
+    
+    local t3 = {
+        getObjectFromGUID('d87f37'),
+        getObjectFromGUID('5dd5c3'),
+        getObjectFromGUID('e11631'),
+        getObjectFromGUID('c4a582'),
+    }
+    for i=1,4 do
+        local obj = t3[i]
+        if obj then
+            local str = obj.getTags()[1]
+            obj.createButton({
+                position={0,0.51,0},
+                color = str,
+                click_function = 'takeExperiment',
+                tooltip = 'Assign the experiment board to the player ' .. str .. '.',
+                width = 1750,
+                height = 750,
+            })
+        end
+    end
+end
+
+function takeExperiment(button)
+    local playerTable = {
+        ['Yellow'] = {
+            ['buttons'] = {'942a46','a56ebc','83bb41','b9f3b1','f05b4a','d87f37',},
+            ['experimentPos'] = Vector({-35.73, 1.03, -15.12}),
+            ['turbinePos'] = Vector({-25.56, 1.13, -16.97}),
+        },
+        ['Blue'] = {
+            ['buttons'] = {'e41c9f','fc8a58','b26e7e','8a25b6','b43b3e','5dd5c3',},
+            ['experimentPos'] = Vector({-15.87, 1.03, -15.15}),
+            ['turbinePos'] = Vector({-5.70, 1.13, -17.00}),
+        },
+        ['Red'] = {
+            ['buttons'] = {'39e7f3','a840e2','3ead5c','4f498c','dd0df5','e11631',},
+            ['experimentPos'] = Vector({3.98, 1.03, -15.20}),
+            ['turbinePos'] = Vector({14.15, 1.13, -17.05}),
+        },
+        ['Teal'] = {
+            ['buttons'] = {'e93634','31aa80','5681bc','638711','442db2','c4a582',},
+            ['experimentPos'] = Vector({23.84, 1.03, -15.20}),
+            ['turbinePos'] = Vector({34.01, 1.13, -17.04}),
+        },
+    }
+
+    local boardTable  = {
+        ['8351da'] = getObjectFromGUID('1e65a5'),
+        ['1c16e4'] = getObjectFromGUID('734d9f'),
+        ['f572e2'] = getObjectFromGUID('e36700'),
+        ['a8b38e'] = getObjectFromGUID('9e2374'),
+        ['fe825b'] = getObjectFromGUID('cea923'),
+        ['6d5486'] = getObjectFromGUID('a1ee5a'),
+    }
+
+    local color = button.getTags()[1]
+    local g = button.getGMNotes()
+    local zone = getObjectFromGUID(g)
+    local board = boardTable[g]
+    local data = playerTable[color]
+
+    --delete other buttons of the same color
+    multiDestruct(data.buttons)
+
+    --delete other buttons for the same board
+    local boardTable  = {
+        ['8351da'] = {'942a46','e41c9f','39e7f3','e93634',},
+        ['1c16e4'] = {'a56ebc','fc8a58','a840e2','31aa80',},
+        ['f572e2'] = {'83bb41','b26e7e','3ead5c','5681bc',},
+        ['a8b38e'] = {'b9f3b1','8a25b6','4f498c','638711',},
+        ['fe825b'] = {'f05b4a','b43b3e','dd0df5','442db2',},
+        ['6d5486'] = {'d87f37','5dd5c3','e11631','c4a582',},
+    }
+    multiDestruct(boardTable[g])
+
+    --move stuff
+    local objs = zone.getObjects()
+    local basePos = board.getPosition()
+    for _,obj in ipairs(objs) do
+        if obj==board then
+            obj.setPositionSmooth(data.experimentPos)
+        elseif obj.hasTag('Action') and not obj.hasTag('Special') then
+            obj.deal(1,color)
+        elseif obj.hasTag('Effect') then
+            obj.setPositionSmooth(data.turbinePos)
+            obj.addTag("Special")
+        else
+            local offset = obj.getPosition()-basePos
+            if obj.hasTag('Technology')  then
+                offset = offset + Vector(-1.01,0,0)
+                obj.setLock(false)
+            elseif obj.hasTag('Special') then
+                obj.setLock(false)
+            end
+            obj.setPositionSmooth(data.experimentPos+offset)
+        end
+    end
+
+    TAKE_COUNT = TAKE_COUNT-1
+    if TAKE_COUNT == 0 then
+        Wait.time(cleanupExperiments, 1)
+    end
+end
+
+function cleanupExperiments()
+    multiDestruct({
+        '942a46','a56ebc','83bb41','b9f3b1','f05b4a','d87f37',
+        'e41c9f','fc8a58','b26e7e','8a25b6','b43b3e','5dd5c3',
+        '39e7f3','a840e2','3ead5c','4f498c','dd0df5','e11631',
+        'e93634','31aa80','5681bc','638711','442db2','c4a582'
+    })
+
+    local t = {
+        '8351da',
+        '1c16e4',
+        'f572e2',
+        'a8b38e',
+        'fe825b',
+        '6d5486',
+    }
+    for _,g in ipairs(t) do
+        local zone = getObjectFromGUID(g)
+        local objs = zone.getObjects()
+        for _,obj in ipairs(objs) do
+            if not (obj.hasTag("Special") and obj.hasTag("Effect")) then obj.destruct() end --I don't fucking know
+        end
+    end
+end
+
+function setupCards()
+    local d = nil
+    local d1 = getObjectFromGUID('3c34f3')
+    local da = getObjectFromGUID('2981c4')
+    if FLAGS.USE_AUSTRALIA then
+        d = da
+    else
+        d = d1
+    end
+    d.shuffle()
+
+    local cardData = nil
+    if FLAGS.USE_AUSTRALIA then
+        cardData = {
+            {
+                ['Urban'] = 'Brisbone',
+                ['Nucleum'] = 'Geelong',
+                ['ShipLine'] = {{1,2,3},{1,2},},
+                ['URubble'] = {'Gold Coost','Sydney','Hobart','Adelaide'},
+                ['MRubble'] = {'Mount Thorley','Toogni',{'Wooltana'}},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Brisbone',
+                ['Nucleum'] = 'Toowoomba',
+                ['ShipLine'] = {{1,2,3},{1,3},}, -- may be incorrect
+                ['URubble'] = {'Newcastle','Port Pirie','Melbourne','Wollongong'},
+                ['MRubble'] = {'Mount Thorley','Radium Hill',{'Wooltana'}},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Gold Coost',
+                ['Nucleum'] = 'Lucas Heights',
+                ['ShipLine'] = {{1,2,4},{1,4},},
+                ['URubble'] = {'Melbourne','Melbourne','Geelong','Toowoomba'},
+                ['MRubble'] = {'Adelaide','Broken Hill',{'Wooltana'}},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Sydney',
+                ['Nucleum'] = 'Mildura',
+                ['ShipLine'] = {{1,2,4},{1,5},}, -- may be incorrect
+                ['URubble'] = {'Adelaide','Brisbone','Wagga Wagga','Launceston'},
+                ['MRubble'] = {'Radium Hill',{'Wooltana'}},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Sydney',
+                ['Nucleum'] = 'Geelong',
+                ['ShipLine'] = {{2,3,4},{4,5},}, -- may be incorrect
+                ['URubble'] = {'Gold Coost','Geelong','Newcastle','Brisbone'},
+                ['MRubble'] = {'Olympic Dam','Mount Thorley','Broken Hill'},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Wollongong',
+                ['Nucleum'] = 'Toowoomba',
+                ['ShipLine'] = {{2,3,4},{2,4},}, -- may be incorrect
+                ['URubble'] = {'Hobart','Sydney','Sydney','Adelaide'},
+                ['MRubble'] = {'Olympic Dam','Latrobe',{'Wooltana'}},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Melbourne',
+                ['Nucleum'] = 'Lucas Heights',
+                ['ShipLine'] = {{1,2,4},{2,5},},
+                ['URubble'] = {'Sydney','Brisbone','Port Pirie','Wagga Wagga'},
+                ['MRubble'] = {'Adelaide','Toogni','Olympic Dam'},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Melbourne',
+                ['Nucleum'] = 'Mildura',
+                ['ShipLine'] = {{1,3,4},{1,3},},
+                ['URubble'] = {'Adelaide','Brisbone','Hobart','Toowoomba'},
+                ['MRubble'] = {'Latrobe','Toogni','Olympic Dam'},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Adelaide',
+                ['Nucleum'] = 'Mildura',
+                ['ShipLine'] = {{1,2,4},{4,5},},
+                ['URubble'] = {'Gold Coost','Wollongong','Launceston','Toowoomba'},
+                ['MRubble'] = {'Broken Hill','Toogni'},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Wagga Wagga',
+                ['Nucleum'] = 'Toowoomba',
+                ['ShipLine'] = {{1,2,4},{1,5},},
+                ['URubble'] = {'Port Pirie','Sydney','Newcastle','Adelaide'},
+                ['MRubble'] = {'Radium Hill','Toogni','Latrobe'},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Port Pirie',
+                ['Nucleum'] = 'Lucas Heights',
+                ['ShipLine'] = {{1,3,4},{3,4},},
+                ['URubble'] = {'Latrobe','Sydney','Brisbone','Brisbone'},
+                ['MRubble'] = {'Mount Thorley','Mount Thorley','Radium Hill'},
+                ['CMRubble'] = {},
+            },
+            {
+                ['Urban'] = 'Newcastle',
+                ['Nucleum'] = 'Mildura',
+                ['ShipLine'] = {{2,3,4},{2,3},},
+                ['URubble'] = {'Latrobe','Geelong','Wollongong','Wagga Wagga'},
+                ['MRubble'] = {'Radium Hill',{'Wooltana'}},
+                ['CMRubble'] = {'Toogni'},
+            },
+            {
+                ['Urban'] = nil,
+                ['Nucleum'] = 'Geelong',
+                ['ShipLine'] = {{2,3,4},{3,5},},
+                ['URubble'] = {'Gold Coost','Melbourne','Hobart','Newcastle'},
+                ['MRubble'] = {'Radium Hill','Olympic Dam'},
+                ['CMRubble'] = {'Toogni'},
+            },
+        }
+    else
+        cardData = {
+            {
+                ['Urban'] = 'Bautzen',
+                ['Nucleum'] = 'Plauen',
+                ['URubble'] = {'Dresden','Grimma',{'Karlsbad'},{'Gorlitz'},{'Chemnitz'},},
+                ['MRubble'] = {'Aussig','Presnitz',{'Brux'},}
+            },
+            {
+                ['Urban'] = 'Praha',
+                ['Nucleum'] = 'Glashutte',
+                ['URubble'] = {'Marienberg','Chemnitz','Bautzen','Riesa',{'Karlsbad'},},
+                ['MRubble'] = {'Aussig','Presnitz','Joachimsthal',}
+            },
+            {
+                ['Urban'] = 'Dresden',
+                ['Nucleum'] = 'Plauen',
+                ['URubble'] = {'Marienberg','Bautzen','Grimma','Riesa',{'Gorlitz'},},
+                ['MRubble'] = {'Chemnitz','Joachimsthal',{'Karlsbad'},}
+            },
+            {
+                ['Urban'] = 'Marienberg',
+                ['Nucleum'] = 'Grimma',
+                ['URubble'] = {'Bautzen','Plauen','Praha','Freiberg',{'Gorlitz'},},
+                ['MRubble'] = {'Aussig','Joachimsthal',{'Karlsbad'},}
+            },
+            {
+                ['Urban'] = 'Leipzig',
+                ['Nucleum'] = 'Grimma',
+                ['URubble'] = {'Grimma','Dresden','Praha','Praha',{'Gorlitz'},},
+                ['MRubble'] = {'Presnitz','Joachimsthal',{'Karlsbad'},}
+            },
+            {
+                ['Urban'] = 'Zwickou',
+                ['Nucleum'] = 'Plauen',
+                ['URubble'] = {'Leipzig','Riesa','Praha','Zwickou','Grimma',},
+                ['MRubble'] = {'Aussig','Joachimsthal','Presnitz',}
+            },
+            {
+                ['Urban'] = 'Karlsbad',
+                ['Nucleum'] = 'Zittau',
+                ['URubble'] = {'Leipzig','Leipzig','Dresden','Dresden','Marienberg',},
+                ['MRubble'] = {'Aussig','Presnitz','Brux',}
+            },
+            {
+                ['Urban'] = 'Chemnitz',
+                ['Nucleum'] = 'Glashutte',
+                ['URubble'] = {'Grimma','Riesa','Plauen','Freiberg',{'Gorlitz'},},
+                ['MRubble'] = {'Brux','Presnitz',}
+            },
+            {
+                ['Urban'] = 'Leipzig',
+                ['Nucleum'] = 'Zittau',
+                ['URubble'] = {'Marienberg','Bautzen','Leipzig','Praha',},
+                ['MRubble'] = {'Aussig','Joachimsthal','Brux',}
+            },
+            {
+                ['Urban'] = 'Dresden',
+                ['Nucleum'] = 'Glashutte',
+                ['URubble'] = {'Marienberg','Praha','Praha','Leipzig','Leipzig',},
+                ['MRubble'] = {'Brux','Joachimsthal',{'Karlsbad'},}
+            },
+            {
+                ['Urban'] = 'Grimma',
+                ['Nucleum'] = 'Zittau',
+                ['URubble'] = {'Dresden','Dresden','Leipzig','Leipzig','Zwickou',},
+                ['MRubble'] = {'Presnitz','Aussig'}
+            },
+            {
+                ['Urban'] = 'Freiberg',
+                ['Nucleum'] = 'Zittau',
+                ['URubble'] = {'Riesa','Freiberg','Chemnitz',{'Chemnitz'},{'Karlsbad'},},
+                ['MRubble'] = {'Brux','Aussig',}
+            },
+            {
+                ['Urban'] = nil,
+                ['Nucleum'] = 'Grimma',
+                ['URubble'] = {'Dresden','Plauen','Chemnitz','Freiberg','Grimma',},
+                ['MRubble'] = {'Aussig','Presnitz',}
+            },
+        }
+    end
+
+    --turbine rubble
+    local b = getObjectFromGUID('e38603')
+    if FLAGS.USE_AUSTRALIA then
+        if PLAYER_COUNT == 3 then
+            local posTable = {
+                Vector({-0.08, 1.08, 9.32}),
+                Vector({9.97, 1.08, 11.51}),
+                Vector({12.66, 1.08, 0.33}),
+            }
+            for _,pos in ipairs(posTable) do
+                local o = b.takeObject({position=pos})
+                o.setLock(true)
+                o.setRotation({0,180,0})
+            end
+        end
+    else
+        if PLAYER_COUNT == 3 then
+            local posTable = {
+                Vector({-3.09, 1.08, 15.35}),
+                Vector({16.03, 1.08, 10.30}),
+                Vector({13.61, 1.08, 7.86}),
+            }
+            for _,pos in ipairs(posTable) do
+                local o = b.takeObject({position=pos})
+                o.setLock(true)
+                o.setRotation({0,180,0})
+            end
+        end
+    end
+    b.destruct()
+
+    local card = d.takeObject()
+    local ndx = tonumber(card.getGMNotes())
+    removeFromSetupCard(ndx)
+    printLog('Setup card #1 number: '..ndx)
+    card.destruct()
+    local data = cardData[ndx]
+
+    --nucleum
+    local nucleumTable = nil
+    if FLAGS.USE_AUSTRALIA then
+        if PLAYER_COUNT<3 then
+            nucleumTable = {
+                ['Geelong'] = Vector({-1.39, 2.48, 0.89}),
+                ['Mildura'] = Vector({-1.22, 2.49, 7.46}),
+                ['Toowoomba'] = Vector({6.72, 2.48, 16.71}),
+                ['Lucas Heights'] = Vector({8.67, 2.48, 11.33}),
+            }
+        else
+            nucleumTable = {
+                ['Geelong'] = Vector({-4.96, 2.21, 1.08}),
+                ['Mildura'] = Vector({-1.22, 2.08, 8.14}),
+                ['Toowoomba'] = Vector({6.64, 2.21, 16.89}),
+                ['Lucas Heights'] = Vector({8.97, 2.08, 12.90}),
+            }
+        end
+    else
+        if PLAYER_COUNT<3 then
+            nucleumTable = {
+                ['Plauen'] = Vector({-6.47, 2.48, 3.15}),
+                ['Grimma'] = Vector({-4.66, 2.48, 15.09}),
+                ['Zittau'] = Vector({17.26, 2.48, 10.03}),
+                ['Glashutte'] = Vector({12.34, 2.48, 9.02}),
+            }
+        else
+            nucleumTable = {
+                ['Plauen'] = Vector({-7.67, 2.49, 0.26}),
+                ['Grimma'] = Vector({-4.66, 2.49, 14.69}),
+                ['Zittau'] = Vector({16.92, 2.49, 9.25}),
+                ['Glashutte'] = Vector({14.70, 2.49, 7.00}),
+            }
+        end
+    end
+    
+    local obj = getObjectFromGUID('467643')
+    obj.setPositionSmooth(nucleumTable[data.Nucleum])
+    local cityCoalMineTokenGuid = {
+        ['Mount Thorley'] = {'421710','033dbe','edab88','4ecf8d'},
+        ['Toogni'] = {'8c8cf5'},
+        ['Latrobe'] = {'a2cbba','1a7134'},
+        ['Adelaide'] = {'06f54a'},
+    }
+    local mineBag = getObjectFromGUID('a0f036')
+    if PLAYER_COUNT<4 then
+        --mine rubble
+        local mineTable = nil
+        if FLAGS.USE_AUSTRALIA then
+            if PLAYER_COUNT < 3 then
+                mineTable = {
+                    ['Mount Thorley'] = {
+                        ['Normal'] = {},
+                        ['Coal'] = {Vector({8.43, 1.13, 14.64}),Vector({9.71, 1.13, 14.69})},
+                    },
+                    ['Toogni'] = {
+                        ['Normal'] = {Vector({5.38, 1.13, 12.66})},
+                        ['Coal'] = {Vector({6.66, 1.13, 10.46})},
+                    },
+                    ['Radium Hill'] = {
+                        ['Normal'] = {Vector({-3.28, 1.13, 11.63})},
+                        ['Coal'] = {},
+                    },
+                    ['Olympic Dam'] = {
+                        ['Normal'] = {Vector({-7.39, 1.13, 17.45})},
+                        ['Coal'] = {},
+                    },
+                    ['Broken Hill'] = {
+                        ['Normal'] = {Vector({0.54, 1.18, 15.57})},
+                        ['Coal'] = {},
+                    },
+                    ['Latrobe'] = {
+                        ['Normal'] = {},
+                        ['Coal'] = {Vector({4.97, 1.13, 4.88}),Vector({6.24, 1.13, 4.84}),},
+                    },
+                    ['Adelaide'] = {
+                        ['Normal'] = {},
+                        ['Coal'] = {Vector({-3.98, 1.13, 5.32}),},
+                    },
+                }
+            else
+                mineTable = {
+                    ['Mount Thorley'] = {
+                        ['Normal'] = {},
+                        ['Coal'] = {Vector({5.88, 1.13, 14.11}),Vector({7.12, 1.13, 14.50}),Vector({8.39, 1.13, 14.88}),Vector({9.64, 1.13, 15.19})}
+                    },
+                    ['Toogni'] = {
+                        ['Normal'] = {Vector({5.09, 1.19, 10.37}),},
+                        ['Coal'] = {Vector({4.48, 1.13, 11.50})}
+                    },
+                    ['Wooltana'] = {
+                        ['Normal'] = {Vector({-2.99, 1.13, 17.65}),Vector({-3.65, 1.19, 16.56}),},
+                        ['Coal'] = {}
+                    },
+                    ['Radium Hill'] = {
+                        ['Normal'] = {Vector({-2.87, 1.18, 12.87}),},
+                        ['Coal'] = {}
+                    },
+                    ['Olympic Dam'] = {
+                        ['Normal'] = {Vector({-6.12, 1.13, 18.67}),},
+                        ['Coal'] = {}
+                    },
+                    ['Broken Hill'] = {
+                        ['Normal'] = {Vector({-0.07, 1.13, 17.07}),},
+                        ['Coal'] = {}
+                    },
+                    ['Latrobe'] = {
+                        ['Normal'] = {},
+                        ['Coal'] = {Vector({5.14, 1.13, 4.49}),Vector({6.42, 1.13, 4.48})}
+                    },
+                    ['Adelaide'] = {
+                        ['Normal'] = {},
+                        ['Coal'] = {Vector({-3.05, 1.13, 5.26})}
+                    },
+                }
+            end
+            for _,city in ipairs(data.MRubble) do
+                city = playerFilter(city)
+                printLog(city)
+                if city then
+                    if not (#mineTable[city]['Normal'] == 0) then
+                        local targetIdx = math.random(1, #mineTable[city]['Normal'])
+                        local o = mineBag.takeObject({position=mineTable[city]['Normal'][targetIdx]})
+                        o.setLock(true)
+                        o.setRotation({0,180,0})
+                        table.remove(mineTable[city]['Normal'],targetIdx)
+                    elseif not (#mineTable[city]['Coal'] == 0) then
+                        local o = mineBag.takeObject({position=mineTable[city]['Coal'][1]})
+                        o.setLock(true)
+                        o.setRotation({0,180,0})
+                        table.remove(mineTable[city]['Coal'],1)
+                    end
+                end
+            end
+            for _,city in ipairs(data.CMRubble) do
+                city = playerFilter(city)
+                printLog(city)
+                if not (#mineTable[city]['Coal'] == 0) then
+                    local o = mineBag.takeObject({position=mineTable[city]['Coal'][1]})
+                    o.setLock(true)
+                    o.setRotation({0,180,0})
+                    table.remove(mineTable[city]['Coal'],1)
+                end
+            end
+            --place rest coal mine
+            for city, guidList in pairs(cityCoalMineTokenGuid) do
+                for _, guid in ipairs(guidList) do
+                    if not (#mineTable[city]['Coal'] == 0) then
+                        getObjectFromGUID(guid).setPositionSmooth(mineTable[city]['Coal'][1])
+                        table.remove(mineTable[city]['Coal'],1)
+                    else
+                        getObjectFromGUID(guid).destruct()
+                    end
+                end
+            end
+        else
+            if PLAYER_COUNT < 3 then
+                mineTable = {
+                    ['Chemnitz'] = Vector({-3.06, 1.13, 10.52}),
+                    ['Joachimsthal'] = Vector({0.90, 1.13, 1.14}),
+                    ['Presnitz'] = Vector({4.84, 1.13, 5.30}),
+                    ['Brux'] = Vector({10.00, 1.13, 4.87}),
+                    ['Aussig'] = Vector({16.60, 1.13, 4.93}),
+                }
+            else
+                mineTable = {
+                    ['Chemnitz'] = Vector({-3.30, 1.13, 12.55}),
+                    ['Joachimsthal'] = Vector({1.55, 1.13, 5.13}),
+                    ['Karlsbad'] = Vector({0.00, 1.13, 0.42}),
+                    ['Presnitz'] = Vector({5.37, 1.13, 3.01}),
+                    ['Brux'] = Vector({9.61, 1.13, 5.19}),
+                    ['Aussig'] = Vector({16.90, 1.13, 2.33}),
+                }
+            end
+            for _,city in ipairs(data.MRubble) do
+                city = playerFilter(city)
+                printLog(city)
+                if city then
+                    local o = mineBag.takeObject({position=mineTable[city]})
+                    o.setLock(true)
+                    o.setRotation({0,180,0})
+                end
+            end
+        end
+    else
+        if FLAGS.USE_AUSTRALIA then
+            --place all coal mine
+            mineTable = {
+                ['Mount Thorley'] = {Vector({5.88, 1.13, 14.11}),Vector({7.12, 1.13, 14.50}),Vector({8.39, 1.13, 14.88}),Vector({9.64, 1.13, 15.19})},
+                ['Toogni'] = {Vector({4.48, 1.13, 11.50})},
+                ['Latrobe'] = {Vector({5.14, 1.13, 4.49}),Vector({6.42, 1.13, 4.48})},
+                ['Adelaide'] = {Vector({-3.05, 1.13, 5.26})},
+            }
+            for city, guidList in pairs(cityCoalMineTokenGuid) do
+                for _, guid in ipairs(guidList) do
+                    if not (#mineTable[city] == 0) then
+                        getObjectFromGUID(guid).setPositionSmooth(mineTable[city][1])
+                        table.remove(mineTable[city],1)
+                    else
+                        getObjectFromGUID(guid).destruct()
+                    end
+                end
+            end
+        else
+            for city, guidList in pairs(cityCoalMineTokenGuid) do
+                for _, guid in ipairs(guidList) do
+                    getObjectFromGUID(guid).destruct()
+                end
+            end
+        end
+    end
+    mineBag.destruct()
+    --urban buildings and urban rubble
+    local urbanData = nil
+    if FLAGS.USE_AUSTRALIA then
+        if PLAYER_COUNT<3 then
+            urbanData = {
+                ['Port Pirie'] = {
+                    {Vector({-7.66, 1.08, 10.65}), {'y','o','g','w'}},
+                },
+                ['Adelaide'] = {
+                    {Vector({-5.51, 1.08, 5.25}), {'y','o','g','w'}},
+                    {Vector({-6.26, 1.08, 6.68}), {'y'}},
+                    {Vector({-4.72, 1.08, 6.66}), {'o'}},
+                },
+                ['Geelong'] = {
+                    {Vector({-1.32, 1.08, 3.73}), {'y'}},
+                    {Vector({-1.19, 1.08, 2.23}), {'y','g'}},
+                },
+                ['Melbourne'] = {
+                    {Vector({5.61, 1.08, 0.53}), {'y','o','g','w'}},
+                    {Vector({2.69, 1.08, 1.98}), {'y'}},
+                    {Vector({2.70, 1.08, 0.51}), {'o'}},
+                    {Vector({4.14, 1.08, 0.51}), {'w'}},
+                },
+                ['Latrobe'] = {
+                    {Vector({3.59, 1.08, 4.93}), {'o'}},
+                },
+                ['Wagga Wagga'] = {
+                    {Vector({4.33, 1.08, 8.96}), {'y','o','g','w'}},
+                    {Vector({2.85, 1.08, 9.01}), {'o','g'}},
+                },
+                ['Toowoomba'] = {
+                    {Vector({8.71, 1.08, 18.09}), {'y','o','g','w'}},
+                    {Vector({7.27, 1.08, 18.12}), {'o','w'}},
+                },
+                ['Wollongong'] = {
+                    {Vector({9.53, 1.08, 3.30}), {'y','o','g','w'}},
+                    {Vector({9.16, 1.08, 4.72}), {'g'}},
+                },
+                ['Hobart'] = {
+                    {Vector({15.36, 1.08, 0.52}), {'y','g'}},
+                    {Vector({16.82, 1.08, 0.52}), {'y','w'}},
+                },
+                ['Launceston'] = {
+                    {Vector({16.13, 1.08, 4.27}), {'o','g'}},
+                },
+                ['Sydney'] = {
+                    {Vector({13.57, 1.08, 6.89}), {'y','o','g','w'}},
+                    {Vector({12.10, 1.08, 8.36}), {'y'}},
+                    {Vector({13.55, 1.08, 8.35}), {'w'}},
+                    {Vector({12.10, 1.08, 6.90}), {'y','o'}},
+                },
+                ['Newcastle'] = {
+                    {Vector({14.04, 1.08, 12.01}), {'y','o','g','w'}},
+                    {Vector({12.55, 1.08, 12.00}), {'g'}},
+
+                },
+                ['Gold Coost'] = {
+                    {Vector({15.98, 1.08, 15.74}), {'y','o','g','w'}},
+                    {Vector({14.58, 1.08, 15.71}), {'y'}},
+                },
+                ['Brisbone'] = {
+                    {Vector({16.83, 1.08, 19.53}), {'y','o','g','w'}},
+                    {Vector({12.44, 1.08, 19.54}), {'y'}},
+                    {Vector({13.90, 1.08, 19.55}), {'o'}},
+                    {Vector({15.35, 1.08, 19.54}), {'o'}},
+                },
+            }
+        else
+            urbanData = {
+                ['Port Pirie'] = {
+                    {Vector({-7.41, 1.08, 8.87}), {'y','o','g','w'}},
+                    {Vector({-7.41, 1.08, 10.33}), {'y','o','g','w'}},
+                },
+                ['Adelaide'] = {
+                    {Vector({-4.42, 1.08, 4.53}), {'y','o','g','w'}},
+                    {Vector({-5.90, 1.08, 5.97}), {'y'}},
+                    {Vector({-4.43, 1.08, 5.98}), {'o'}},
+                    {Vector({-5.89, 1.08, 4.53}), {'g','w'}},
+                },
+                ['Geelong'] = {
+                    {Vector({-2.53, 1.08, 2.30}), {'y'}},
+                    {Vector({-1.10, 1.08, 2.31}), {'y','g'}},
+                },
+                ['Bendigo'] = {
+                    {Vector({1.37, 1.08, 4.51}), {'y','o','g','w'}},
+                    {Vector({1.98, 1.08, 5.96}), {'o'}},
+                },
+                ['Melbourne'] = {
+                    {Vector({5.61, 1.08, 0.53}), {'y','o','g','w'}},
+                    {Vector({4.14, 1.08, 0.51}), {'y','o','g','w'}},
+                    {Vector({2.69, 1.08, 1.98}), {'y'}},
+                    {Vector({4.15, 1.08, 2.00}), {'o'}},
+                    {Vector({2.70, 1.08, 0.51}), {'w'}},
+                },
+                ['Latrobe'] = {
+                    {Vector({5.82, 1.08, 5.98}), {'y','o','g','w'}},
+                },
+                ['Wagga Wagga'] = {
+                    {Vector({4.24, 1.08, 8.41}), {'y','o','g','w'}},
+                    {Vector({2.78, 1.08, 8.42}), {'o','g'}},
+                },
+                ['Toowoomba'] = {
+                    {Vector({8.66, 1.08, 18.19}), {'y','o','g','w'}},
+                    {Vector({7.18, 1.08, 18.19}), {'o','w'}},
+                },
+                ['Wollongong'] = {
+                    {Vector({10.07, 1.08, 4.52}), {'y','o','g','w'}},
+                    {Vector({8.60, 1.08, 4.51}), {'y','o','g','w'}},
+                    {Vector({8.61, 1.08, 5.98}), {'g'}},
+                },
+                ['Hobart'] = {
+                    {Vector({16.80, 1.08, 1.99}), {'y','o','g','w'}},
+                    {Vector({13.89, 1.08, 0.53}), {'y'}},
+                    {Vector({15.36, 1.08, 0.52}), {'y','g'}},
+                    {Vector({16.82, 1.08, 0.52}), {'y','w'}},
+                },
+                ['Launceston'] = {
+                    {Vector({13.42, 1.08, 4.24}), {'y','o','g','w'}},
+                    {Vector({14.87, 1.08, 4.24}), {'y','o','g','w'}},
+                },
+                ['Sydney'] = {
+                    {Vector({15.01, 1.08, 8.35}), {'y','o','g','w'}},
+                    {Vector({15.01, 1.08, 6.89}), {'y','o','g','w'}},
+                    {Vector({12.10, 1.08, 8.36}), {'y'}},
+                    {Vector({13.55, 1.08, 8.35}), {'w'}},
+                    {Vector({13.57, 1.08, 6.89}), {'w'}},
+                    {Vector({12.10, 1.08, 6.90}), {'y','o'}},
+                },
+                ['Newcastle'] = {
+                    {Vector({12.64, 1.08, 13.66}), {'o'}},
+                    {Vector({12.64, 1.08, 12.23}), {'g'}},
+                },
+                ['Gold Coost'] = {
+                    {Vector({16.11, 1.08, 15.77}), {'y','o','g','w'}},
+                    {Vector({16.09, 1.08, 14.29}), {'y','o','g','w'}},
+                    {Vector({14.65, 1.08, 15.78}), {'y'}},
+                },
+                ['Brisbone'] = {
+                    {Vector({16.80, 1.08, 18.06}), {'y','o','g','w'}},
+                    {Vector({12.44, 1.08, 19.54}), {'y'}},
+                    {Vector({13.90, 1.08, 19.55}), {'y'}},
+                    {Vector({15.35, 1.08, 19.54}), {'o'}},
+                    {Vector({16.83, 1.08, 19.53}), {'o'}},
+                },
+            }
+        end
+    else
+        if PLAYER_COUNT<3 then
+            urbanData = {
+                ['Leipzig'] = {
+                    {Vector({-4.54, 1.08, 19.55}), {'y','o','g','w'}},
+                    {Vector({-7.43, 1.08, 19.55}), {'y',}},
+                    {Vector({-5.98, 1.08, 19.55}), {'g','w',}},
+                    {Vector({-7.43, 1.08, 18.13}), {'y','o',}},
+                },
+                ['Grimma'] = {
+                    {Vector({-0.28, 1.08, 16.83}), {'y','o','g','w'}},
+                    {Vector({-1.73, 1.08, 16.83}), {'g',}},
+                    {Vector({-3.18, 1.08, 16.83}), {'y','o',}},
+                },
+                ['Chemnitz'] = {
+                    {Vector({-1.58, 1.08, 10.52}), {'o',}},
+                },
+                ['Zwickou'] = {
+                    {Vector({-0.33, 1.08, 5.15}), {'y','o','g','w'}},
+                    {Vector({-1.69, 1.08, 6.58}), {'y',}},
+                    {Vector({-1.77, 1.08, 5.15}), {'o',}},
+                    {Vector({-0.24, 1.08, 6.57}), {'y','g',}},
+                },
+                ['Plauen'] = {
+                    {Vector({-6.17, 1.08, 6.76}), {'y','o','g','w'}},
+                },
+                ['Freiberg'] = {
+                    {Vector({3.79, 1.08, 13.62}), {'y','o','g','w'}},
+                    {Vector({2.36, 1.08, 13.62}), {'g',}},
+                },
+                ['Riesa'] = {
+                    {Vector({3.83, 1.08, 19.55}), {'y','o','g','w'}},
+                    {Vector({2.39, 1.08, 19.55}), {'o',}},
+                },
+                ['Dresden'] = {
+                    {Vector({10.31, 1.08, 14.88}), {'y','o','g','w'}},
+                    {Vector({8.86, 1.08, 16.29}), {'y',}},
+                    {Vector({8.86, 1.08, 14.88}), {'o',}},
+                    {Vector({10.31, 1.08, 16.29}), {'y','w',}},
+                },
+                ['Praha'] = {
+                    {Vector({10.62, 1.08, 0.43}), {'y','o','g','w'}},
+                    {Vector({12.05, 1.08, 0.43}), {'y','o','g','w'}},
+                    {Vector({7.73, 1.08, 0.43}), {'y',}},
+                    {Vector({9.17, 1.08, 0.43}), {'w',}},
+                },
+                ['Bautzen'] = {
+                    {Vector({16.05, 1.08, 16.10}), {'y','o','g','w'}},
+                    {Vector({14.61, 1.08, 16.10}), {'o','g',}},
+                },
+                ['Marienberg'] = {
+                    {Vector({4.89, 1.08, 9.35}), {'y','o','g','w'}},
+                    {Vector({6.33, 1.08, 9.35}), {'y','o','g','w'}},
+                    {Vector({3.44, 1.08, 9.35}), {'o','g',}},
+                },
+            }
+        else
+            urbanData = {
+                ['Leipzig'] = {
+                    {Vector({-4.53, 1.08, 19.55}), {'y','o','g','w'}},
+                    {Vector({-3.09, 1.08, 19.55}), {'y','o','g','w'}},
+    
+                    {Vector({-7.43, 1.08, 19.55}), {'y',}},
+                    {Vector({-5.97, 1.08, 19.55}), {'y',}},
+                    {Vector({-7.43, 1.08, 16.68}), {'w',}},
+    
+                    {Vector({-7.43, 1.08, 18.11}), {'y','o',}},
+                    {Vector({-5.97, 1.08, 18.11}), {'g','w',}},
+                },
+                ['Grimma'] = {
+                    {Vector({-0.34, 1.08, 17.02}), {'y','o','g','w'}},
+                    {Vector({-1.80, 1.08, 17.02}), {'g',}},
+                    {Vector({-1.80, 1.08, 15.59}), {'y','o',}},
+                },
+                ['Chemnitz'] = {
+                    {Vector({-0.45, 1.08, 10.86}), {'y','o','g','w'}},
+                    {Vector({-1.89, 1.08, 12.85}), {'o',}},
+                    {Vector({-1.89, 1.08, 11.41}), {'w',}},
+                },
+                ['Zwickou'] = {
+                    {Vector({0.41, 1.08, 7.70}), {'y','o','g','w'}},
+                    {Vector({-2.50, 1.08, 7.42}), {'y',}},
+                    {Vector({-2.50, 1.08, 5.99}), {'o',}},
+                    {Vector({-1.05, 1.08, 6.98}), {'y','g',}},
+                },
+                ['Plauen'] = {
+                    {Vector({-7.55, 1.08, 5.33}), {'y','o','g','w'}},
+                    {Vector({-7.55, 1.08, 3.90}), {'y','o','g','w'}},
+                },
+                ['Karlsbad'] = {
+                    {Vector({-2.81, 1.08, 0.42}), {'o',}},
+                    {Vector({-1.36, 1.08, 1.11}), {'g',}},
+                },
+                ['Freiberg'] = {
+                    {Vector({3.38, 1.08, 15.51}), {'y','o','g','w'}},
+                    {Vector({3.38, 1.08, 14.08}), {'y','o','g','w'}},
+                    {Vector({3.38, 1.08, 16.95}), {'g',}},
+                },
+                ['Riesa'] = {
+                    {Vector({7.82, 1.08, 19.56}), {'y','o','g','w'}},
+                    {Vector({4.94, 1.08, 19.56}), {'y',}},
+                    {Vector({6.38, 1.08, 19.56}), {'o',}},
+                },
+                ['Dresden'] = {
+                    {Vector({9.44, 1.08, 11.73}), {'y','o','g','w'}},
+                    {Vector({7.35, 1.08, 14.16}), {'y',}},
+                    {Vector({9.17, 1.08, 13.17}), {'o',}},
+                    {Vector({7.73, 1.08, 12.75}), {'w',}},
+                    {Vector({6.29, 1.08, 12.75}), {'y','w',}},
+                },
+                ['Praha'] = {
+                    {Vector({11.28, 1.08, 1.86}), {'y','o','g','w'}},
+                    {Vector({12.07, 1.08, 0.41}), {'y','o','g','w'}},
+                    {Vector({13.51, 1.08, 0.41}), {'y','o','g','w'}},
+                    {Vector({9.18, 1.08, 0.41}), {'y',}},
+                    {Vector({10.64, 1.08, 0.41}), {'w',}},
+                },
+                ['Bautzen'] = {
+                    {Vector({11.29, 1.08, 16.87}), {'o',}},
+                    {Vector({12.74, 1.08, 15.97}), {'o','g',}},
+                },
+                ['Gorlitz'] = {
+                    {Vector({16.82, 1.08, 15.05}), {'y','o','g','w'}},
+                    {Vector({16.82, 1.08, 13.60}), {'y','o','g','w'}},
+                    {Vector({16.82, 1.08, 16.49}), {'y',}},
+                },
+                ['Marienberg'] = {
+                    {Vector({3.44, 1.08, 8.89}), {'y','o','g','w'}},
+                    {Vector({3.44, 1.08, 10.32}), {'o','g',}},
+                },
+            }
+        end
+    end
+    local urbanBag = getObjectFromGUID('f54250')
+    urbanBag.shuffle()
+    --1st urban building
+    local city = data.Urban
+    if FLAGS.USE_AUSTRALIA then
+        if city=='Wooltana' and PLAYER_COUNT<3 then city = nil end
+        if city=='Bendigo' and PLAYER_COUNT<3 then city = nil end
+    else
+        if city=='Karlsbad' and PLAYER_COUNT<3 then city = nil end
+    end
+    if city then
+        local n = 1
+        while n<urbanBag.getQuantity() do
+            local tileToDraw = urbanBag.getObjects()[n]
+            local str = tileToDraw.gm_notes
+            --find first available matching slot
+            local slots = urbanData[city]
+            local index = findSlot(slots,str)
+            local slot = slots[index]
+
+            if slot then
+                urbanBag.takeObject({guid=tileToDraw.guid, position=slot[1], rotation={0,180,0}})
+                n = 999 --break loop
+                table.remove(slots,index)
+            else
+                n = n+1
+            end
+        end
+    end
+    --urban rubble
+    local uRubbleBag = getObjectFromGUID('5a374e')
+    if PLAYER_COUNT<4 then
+        for _,city in ipairs(data.URubble) do
+            city = playerFilter(city)
+            if city then
+                local slots = urbanData[city]
+                local slot = slots[1]
+                local o = uRubbleBag.takeObject({position=slot[1]})
+                o.setLock(true)
+                o.setRotation({0,180,0})
+                table.remove(slots,1)
+            end
+        end
+    end
+    uRubbleBag.destruct()
+
+    --1st ship
+    local shipGuid = {
+        '91bcf8',
+        '849222',
+        '817ca4',
+    }
+    if FLAGS.USE_AUSTRALIA then
+        local shipPosition = nil
+        local shipPositionLimit = 0
+        local shipLineData = nil
+        if PLAYER_COUNT < 3 then
+            shipPositionLimit = 4
+            shipPosition = {
+                Vector({16.46, 1.08, 12.66}),
+                Vector({16.34, 1.08, 7.63}),
+                Vector({8.53, 1.08, 0.83}),
+                Vector({-5.18, 1.08, 1.58}),
+            }
+            shipLineData = data.ShipLine[1]
+        else
+            shipPositionLimit = 5
+            shipPosition = {
+                Vector({16.28, 1.08, 11.27}),
+                Vector({16.71, 1.08, 6.91}),
+                Vector({9.48, 1.08, 1.83}),
+                Vector({8.58, 1.08, 0.29}),
+                Vector({-7.37, 1.08, 1.69}),
+            }
+            shipLineData = data.ShipLine[2]
+        end
+        if not (shipLineData == nil) then
+            for order, sguid in ipairs(shipGuid) do
+                if order > #shipLineData then
+                    getObjectFromGUID(sguid).destruct()  
+                else
+                    local targetNum = shipLineData[order]
+                    if targetNum > shipPositionLimit then
+                        getObjectFromGUID(sguid).destruct() 
+                    else
+                        getObjectFromGUID(sguid).setPositionSmooth(shipPosition[targetNum])
+                    end
+                end
+            end
+        end
+    else
+        multiDestruct(shipGuid)
+    end
+    --3 more neutral buildings
+    for i = 1,3 do
+        local card = d.takeObject()
+        local ndx = tonumber(card.getGMNotes())
+        removeFromSetupCard(ndx)
+        printLog('Setup card #'..(i + 1)..' number: '..ndx)
+        card.destruct()
+        local data = cardData[ndx]
+
+        local city = data.Urban
+        if FLAGS.USE_AUSTRALIA then
+            if city=='Wooltana' and PLAYER_COUNT<3 then city = nil end
+            if city=='Bendigo' and PLAYER_COUNT<3 then city = nil end
+        else
+            if city=='Karlsbad' and PLAYER_COUNT<3 then city = nil end
+        end
+        if city then
+            local n = 1
+            while n<urbanBag.getQuantity() do
+                local tileToDraw = urbanBag.getObjects()[n]
+                local str = tileToDraw.gm_notes
+                --find first available matching slot
+                local slots = urbanData[city]
+                local index = findSlot(slots,str)
+                local slot = slots[index]
+
+                if slot then
+                    urbanBag.takeObject({guid=tileToDraw.guid, position=slot[1], rotation={0,180,0}})
+                    n = 999 --break loop
+                    table.remove(slots,index)
+                else
+                    n = n+1
+                end
+            end
+        end
+    end
+
+    urbanBag.destruct()
+    d1.destruct()
+    da.destruct()
+end
+
+function setupCardsSmall()
+
+end
+
+function shiftPowerPlants2()
+    local t = {
+        {getObjectFromGUID('8dc671'),Vector({-6.47, 1.58, 3.15})},
+        {getObjectFromGUID('75fa32'),Vector({-4.66, 1.58, 15.09})},
+        {getObjectFromGUID('10956b'),Vector({5.66, 1.58, 19.55})},
+        {getObjectFromGUID('434936'),Vector({12.34, 1.58, 9.02})},
+        {getObjectFromGUID('ca8f94'),Vector({17.26, 1.58, 10.03})},
+    }
+    for _,data in ipairs(t) do
+        data[1].setPositionSmooth(data[2])
+    end
+end
+
+function shiftPowerPlants4()
+    local t = {
+        {getObjectFromGUID('8dc671'),Vector({-7.67, 1.58, 0.26})},
+        {getObjectFromGUID('75fa32'),Vector({-4.66, 1.58, 14.69})},
+        {getObjectFromGUID('10956b'),Vector({9.31, 1.58, 19.56})},
+        {getObjectFromGUID('434936'),Vector({14.70, 1.58, 7.00})},
+        {getObjectFromGUID('ca8f94'),Vector({16.92, 1.58, 9.25})},
+    }
+    for _,data in ipairs(t) do
+        data[1].setPositionSmooth(data[2])
+    end
+end
+
+function shiftPowerPlants2a()
+    local t = {
+        {getObjectFromGUID('8dc671'),Vector({8.67, 1.58, 11.33})},
+        {getObjectFromGUID('75fa32'),Vector({6.72, 1.58, 16.71})},
+        {getObjectFromGUID('434936'),Vector({-1.22, 1.59, 7.46})},
+        {getObjectFromGUID('ca8f94'),Vector({-1.39, 1.58, 0.89})},
+        {getObjectFromGUID('30fb86'),Vector({15.07, 1.58, 2.02})},
+    }
+    for _,data in ipairs(t) do
+        data[1].setPositionSmooth(data[2])
+    end
+    getObjectFromGUID('511d72').setPositionSmooth(Vector({15.07, 2.49, 2.02}))
+end
+
+function shiftPowerPlants4a()
+    local t = {
+        {getObjectFromGUID('8dc671'),Vector({8.97, 1.40, 12.90}),Vector({0.00, 149.99, 0.00}),Vector({0.35, 0.35, 0.35})},
+        {getObjectFromGUID('75fa32'),Vector({6.64, 1.47, 16.89})},
+        {getObjectFromGUID('434936'),Vector({-1.22, 1.40, 8.14}),Vector({0.00, 120.00, 0.00}),Vector({0.35, 0.35, 0.35})},
+        {getObjectFromGUID('ca8f94'),Vector({-4.96, 1.47, 1.08})},
+        {getObjectFromGUID('30fb86'),Vector({13.73, 1.47, 1.84})},
+    }
+    for _,data in ipairs(t) do
+        data[1].setPositionSmooth(data[2])
+        if data[3] then
+            data[1].setRotationSmooth(data[3])
+        end
+        if data[4] then
+            data[1].setScale(data[4])
+        end
+    end
+    getObjectFromGUID('511d72').setPositionSmooth(Vector({13.73, 2.21, 1.84}))
+end
+
+function setupContracts()
+    if FLAGS.USE_AUSTRALIA then
+        local b1 = getObjectFromGUID('0b7129')
+        local b2 = getObjectFromGUID('c5ae4f')
+        local b3 = getObjectFromGUID('5b6f42')
+        local c1 = getObjectFromGUID('f0c317')
+        local c2 = getObjectFromGUID('926013')
+        local c3 = getObjectFromGUID('3190e4')
+        
+
+        local e1 = {
+            '8df79d',
+            '8352d7'
+        }
+        local e2 = {
+            '270d6f',
+            '4da158'
+        }
+
+        for _,e1Guid in ipairs(e1) do
+            b1.takeObject({guid=e1Guid}).destruct()
+        end
+        for _,e2Guid in ipairs(e2) do
+            b2.takeObject({guid=e2Guid}).destruct()
+        end
+        for k = 1,5 do
+            b1.putObject(c1.takeObject())
+        end
+        for l = 1,5 do
+            b2.putObject(c2.takeObject())
+        end
+        b3.putObject(c3.takeObject())
+    end
+    getObjectFromGUID('f0c317').destruct()
+    getObjectFromGUID('926013').destruct()
+    getObjectFromGUID('3190e4').destruct()
+    if FLAGS.USE_COP then
+        local b1 = getObjectFromGUID('0b7129')
+        local b2 = getObjectFromGUID('c5ae4f')
+        local b3 = getObjectFromGUID('9652f4')
+        local c1 = getObjectFromGUID('76152c')
+        local c2 = getObjectFromGUID('45b62b')
+        local c3 = getObjectFromGUID('ff8182')
+        for k = 1,2 do
+            b1.putObject(c1.takeObject())
+        end
+        b2.putObject(c2.takeObject())
+        b3.putObject(c3.takeObject())
+    end
+    getObjectFromGUID('76152c').destruct()
+    getObjectFromGUID('45b62b').destruct()
+    getObjectFromGUID('ff8182').destruct()
+
+    --silvers
+    local b = getObjectFromGUID('0b7129')
+    local toKeep = 6
+    if FLAGS.USE_AUSTRALIA then
+        toKeep = 8
+        if PLAYER_COUNT==3 then
+            toKeep = 11
+        elseif PLAYER_COUNT == 4 then
+            toKeep = 14
+        end
+    else
+        if PLAYER_COUNT==3 then
+            toKeep = 9
+        elseif PLAYER_COUNT == 4 then
+            toKeep = 12
+        end
+    end
+    for i=1,(b.getQuantity()-toKeep) do
+        b.takeObject().destruct()
+    end
+
+    local posTable = {
+        Vector({-15.34, 1.08, 12.04}),
+        Vector({-15.34, 1.08, 10.39}),
+    }
+    for _,pos in ipairs(posTable) do
+        b.takeObject({position=pos,rotation={0,180,0}})
+    end
+
+    --gold
+    local b = getObjectFromGUID('c5ae4f')
+    local toKeep = 10
+    if FLAGS.USE_AUSTRALIA then
+        toKeep = 12
+        if PLAYER_COUNT==3 then
+            toKeep = 14
+        elseif PLAYER_COUNT == 4 then
+            toKeep = 18
+        end
+    else
+        if PLAYER_COUNT==3 then
+            toKeep = 12
+        elseif PLAYER_COUNT == 4 then
+            toKeep = 16
+        end
+    end
+    for i=1,(b.getQuantity()-toKeep) do
+        b.takeObject().destruct()
+    end
+
+    local posTable = {
+        Vector({-13.56, 1.08, 12.04}),
+        Vector({-13.56, 1.08, 10.39}),
+    }
+    for _,pos in ipairs(posTable) do
+        b.takeObject({position=pos,rotation={0,180,0}})
+    end
+
+    --purple
+    local t = {
+        {getObjectFromGUID('5b6f42'),Vector({-14.45, 1.08, 8.47})},
+        {getObjectFromGUID('4b95b8'),Vector({-15.34, 1.08, 6.85})},
+        {getObjectFromGUID('9652f4'),Vector({-13.56, 1.08, 6.85})},
+    }
+    for _,data in ipairs(t) do
+        data[1].takeObject({position=data[2],rotation={0,180,0}})
+        data[1].destruct()
+    end
+
+    --starters
+    local b = getObjectFromGUID('5c8454')
+    local playerTable = {
+        ['Yellow'] = Vector({-21.34, 0.98, -19.13}),
+        ['Blue'] = Vector({-1.48, 0.98, -19.16}),
+        ['Red'] = Vector({18.37, 0.98, -19.21}),
+        ['Teal'] = Vector({38.23, 0.98, -19.21}),
+    }
+    for _,color in ipairs(seatedPlayers) do
+        b.takeObject({position=playerTable[color], rotation={0,180,0}})
+    end
+    b.destruct()
+end
+
+function setupActionTiles()
+    local b1 = getObjectFromGUID('f8b81a')
+    local b2 = getObjectFromGUID('e29fc2')
+    local b3 = getObjectFromGUID('c09bb6')
+    local c1 = getObjectFromGUID('b669c3')
+    local c2 = getObjectFromGUID('191d57')
+
+    if FLAGS.USE_AUSTRALIA then
+        for k = 1,5 do
+            b2.putObject(b3.takeObject())
+        end
+    end
+
+    if FLAGS.USE_COP then
+        local e1 = {
+            '69f393',
+            '82b712',
+            'e64c25',
+            'f23758',
+            'f9193b',
+        }
+        local e2 = {
+            '43ba67',
+            'b7432d'
+        }
+        
+        for _,e1Guid in ipairs(e1) do
+            b1.takeObject({guid=e1Guid}).destruct()
+        end
+        for _,e2Guid in ipairs(e2) do
+            b2.takeObject({guid=e2Guid}).destruct()
+        end
+        
+        for k = 1,5 do
+            b1.putObject(c1.takeObject())
+        end
+        for l = 1,7 do
+            b2.putObject(c2.takeObject())
+        end
+    end
+
+    local n = 10
+    if PLAYER_COUNT == 4 then
+        n = 25
+    elseif PLAYER_COUNT == 3 then
+        n = 15
+    end
+    for i = 1,n do
+        b1.putObject(b2.takeObject())
+    end
+
+    b2.destruct()
+    b3.destruct()
+    c1.destruct()
+    c2.destruct()
+
+    local posTable = {
+        Vector({-16.26, 1.08, 17.61}),
+        Vector({-15.35, 1.08, 17.61}),
+        Vector({-14.45, 1.08, 17.61}),
+        Vector({-13.55, 1.08, 17.61}),
+        Vector({-12.65, 1.08, 17.61}),
+    }
+
+    for _,pos in ipairs(posTable) do
+        b1.takeObject({position=pos,rotation={0,180,0}})
+    end
+end
+
+function setupCoal()
+    local b = getObjectFromGUID('6cdd41')
+    if not b then b = getObjectFromGUID('dc1bbb') end
+    if not b then b = getObjectFromGUID('921a85') end
+    if not b then b = getObjectFromGUID('931a8f') end
+
+    local bag = getObjectFromGUID('48fc3a')
+
+    for _,snap in ipairs(b.getSnapPoints()) do
+        if snap.tags[1] == 'Coal' then
+            if not (PLAYER_COUNT==3) then
+                bag.takeObject({position=b.positionToWorld(snap.position)})
+            else
+                if not ((snap.tags[2]=='Four')) and (not (snap.tags[2]=='FourA')) then
+                    bag.takeObject({position=b.positionToWorld(snap.position)})
+                end
+            end
+        end
+    end
+
+    bag.destruct()
+end
+
+function onObjectDrop(player, obj)
+    if obj.hasTag('Action') then
+        local pos = obj.getPosition()
+        local rot = obj.getRotation()
+        if pos.x>-9 and pos.x<20 and pos.z>-1 and pos.z<21 then
+            local snap = findClosestSnap(pos)
+            local snapRot = snap[2]
+            snapRot.z = rot.z
+            if snapRot.y>180 then snapRot.y = snapRot.y-360 end
+            if rot.y>180 then rot.y = rot.y-360 end
+            local calc = math.ceil((math.abs(snapRot.y-rot.y)/180)-0.5)
+            if calc==0 then
+                obj.setRotationSmooth(snapRot)
+            else
+                obj.setRotationSmooth(snapRot+Vector(0,180,0))
+            end
+        end
+    end
+
+    --Trigger checks for milestone marker placement
+    if obj.hasTag("Star") and game_started == true then
+        Wait.time(function() bannerZoneDuplicate(obj) end, .5)
+    end
+end
+
+function getSnapTable()
+    local board = getObjectFromGUID('6cdd41')
+    if not board then board = getObjectFromGUID('dc1bbb') end
+    if not board then board = getObjectFromGUID('921a85') end
+    if not board then board = getObjectFromGUID('931a8f') end
+
+    local snaps = board.getSnapPoints()
+    SNAP_TABLE = {}
+    for _,snap in ipairs(snaps) do
+        if snap.tags[1] == 'Action' then
+            table.insert(SNAP_TABLE, {board.positionToWorld(snap.position), snap.rotation+Vector(0,180,0)})
+        end
+    end
+end
+
+function setupEndGameCondition()
+    local endGameFlagGuids = {
+        'f099b0',
+        '5851b8',
+        '12d03d',
+        'a39244',
+        '5a101b'
+    }
+    local gameEndConditions = "[i]Game End Conditions[/i]\n• The action tile draw pile is empty\n• Both the gold and silver contract draw piles are empty\n• All players have recharged 3 times\n• At least 1 player has unlocked 8 technologies\n• At least 1 player has reached 70 points"
+    local gameEndConditionsA = "[i]Game End Conditions[/i]\n• The action tile draw pile is empty\n• Both the gold and silver contract draw piles are empty\n• All players have recharged 3 times\n• At least 1 player has unlocked 8 technologies\n• At least 1 player has reached 75 points"
+    local gameEndConditionsCOP = "[i]Game End Conditions[/i]\n• The action tile draw pile is empty\n• Both the gold and silver contract draw piles are empty\n• All players have recharged 3 times\n• At least 1 player has unlocked 8 technologies\n• At least 1 player has reached 90 points"
+    local gameEndConditionsACOP = "[i]Game End Conditions[/i]\n• The action tile draw pile is empty\n• Both the gold and silver contract draw piles are empty\n• All players have recharged 3 times\n• At least 1 player has unlocked 8 technologies\n• At least 1 player has reached 95 points"
+    local scoreTooltip = "The first player to reach 70 points, one of the game end conditions"
+    local scoreATooltip = "The first player to reach 75 points, one of the game end conditions"
+    local scoreCOPTooltip = "The first player to reach 90 points, one of the game end conditions"
+    local scoreACOPTooltip = "The first player to reach 95 points, one of the game end conditions"
+    if FLAGS.USE_COP then
+        if FLAGS.USE_AUSTRALIA then
+            getObjectFromGUID('71b440').setName(scoreACOPTooltip)
+            getObjectFromGUID('71b440').setPosition(Vector({-9.94, 1.03, 16.05}))
+            getObjectFromGUID('71b440').setRotation(Vector({0.00, 270.00, 0.00}))
+            for _ , endGameFlagGuid in ipairs(endGameFlagGuids) do
+                getObjectFromGUID(endGameFlagGuid).setName(gameEndConditionsACOP)
+            end
+        else
+            getObjectFromGUID('71b440').setName(scoreCOPTooltip)
+            getObjectFromGUID('71b440').setPosition(Vector({-9.94, 1.03, 8.29}))
+            getObjectFromGUID('71b440').setRotation(Vector({0.00, 270.00, 0.00}))
+            for _ , endGameFlagGuid in ipairs(endGameFlagGuids) do
+                getObjectFromGUID(endGameFlagGuid).setName(gameEndConditionsCOP)
+            end
+        end
+    else
+        if FLAGS.USE_AUSTRALIA then
+            getObjectFromGUID('71b440').setName(scoreATooltip)
+            getObjectFromGUID('71b440').setPosition(Vector({-4.05, 1.03, -1.97}))
+            getObjectFromGUID('71b440').setRotation(Vector({0.00, 180.03, 0.00}))
+            for _ , endGameFlagGuid in ipairs(endGameFlagGuids) do
+                getObjectFromGUID(endGameFlagGuid).setName(gameEndConditionsA)
+            end
+        else
+            getObjectFromGUID('71b440').setName(scoreTooltip)
+            getObjectFromGUID('71b440').setPosition(Vector({0.29, 1.03, -1.97}))
+            getObjectFromGUID('71b440').setRotation(Vector({0.00, 180.03, 0.00}))
+            for _ , endGameFlagGuid in ipairs(endGameFlagGuids) do
+                getObjectFromGUID(endGameFlagGuid).setName(gameEndConditions)
+            end
+        end
+    end
+    
+end
+
+-------------------------------------------------------
+--Trigger Restock Action Tiles on Turn Start
+function onPlayerTurnStart(player, previous_player)
+    if game_started == true then
+        restockActionTiles()
+    end
+end
+
+--Trigger Refill Contracts when a contract is taken from the contract zone
+function onObjectLeaveZone(zone, leave_object)
+    if zone ~= nil then
+        --Trigger refillContracts when a contract is taken from a zone
+        -- TODO(placeholder): "e7c575" is the contract take zone from original_code.ttslua; verify it exists in the current save.
+        if zone.getGUID() == "e7c575" and game_started == true and refilling_contracts == false then
+            refilling_contracts = true
+            Wait.time(refillContracts, 1.5)
+        end
+    end
+end
+
+--Refill the contracts from the draw bags into the contract zones
+function refillContracts()
+    -- TODO(placeholder): these contract zones come from original_code.ttslua; verify they exist in the current save.
+    local silver1Zone = getObjectFromGUID("56098f")
+    local silver2Zone = getObjectFromGUID("6a88f7")
+    local gold1Zone = getObjectFromGUID("717edc")
+    local gold2Zone = getObjectFromGUID("ff1609")
+    local silverContracts = getObjectFromGUID("0b7129")
+    local goldContracts = getObjectFromGUID("c5ae4f")
+
+    -- Refill Silver 1
+    if silver1Zone and #silver1Zone.getObjects() == 1 then
+        if #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = silver1Zone.getPosition(),
+                smooth = true
+            })
+        elseif #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = silver1Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+
+    -- Refill Silver 2
+    if silver2Zone and #silver2Zone.getObjects() == 1 then
+        if #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = silver2Zone.getPosition(),
+                smooth = true
+            })
+        elseif #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = silver2Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+
+    -- Refill Gold 1
+    if gold1Zone and #gold1Zone.getObjects() == 1 then
+        if #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = gold1Zone.getPosition(),
+                smooth = true
+            })
+        elseif #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = gold1Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+
+    -- Refill Gold 2
+    if gold2Zone and #gold2Zone.getObjects() == 1 then
+        if #goldContracts.getObjects() ~= 0 then
+            goldContracts.takeObject({
+                position = gold2Zone.getPosition(),
+                smooth = true
+            })
+        elseif #silverContracts.getObjects() ~= 0 then
+            silverContracts.takeObject({
+                position = gold2Zone.getPosition(),
+                smooth = true
+            })
+        end
+    end
+    refilling_contracts = false
+    Wait.time(eg_Contracts, 1)
+end
+
+--Restocks the action tiles
+function restockActionTiles()
+    if refilling_action_tiles == false and game_started == true then
+        -- TODO(placeholder): these action slot zones come from original_code.ttslua; verify they exist in the current save.
+        local actionSlots = { getObjectFromGUID("0f826a"), getObjectFromGUID("50435f"), getObjectFromGUID("0a527a"), getObjectFromGUID("4e7d6f"), getObjectFromGUID("af909b") }
+        for i = 1, 5, 1 do
+            if #getTaggedObjects(actionSlots[i], "Action") == 0 then
+                refilling_action_tiles = true
+                Wait.time(slideActionTiles, .25, 5)
+                Wait.time(refillActionTiles, 1.5, 1)
+                break
+            end
+        end
+
+        Wait.time(eg_ActionTiles, 2.5)
+    end
+end
+
+--Slides the action tiles
+function slideActionTiles()
+    local actionSlots = { getObjectFromGUID("0f826a"), getObjectFromGUID("50435f"), getObjectFromGUID("0a527a"), getObjectFromGUID("4e7d6f"), getObjectFromGUID("af909b") }
+    for i = 1, 4, 1 do
+        if actionSlots[i] and actionSlots[i + 1] and #getTaggedObjects(actionSlots[i], "Action") == 0 then
+            if #getTaggedObjects(actionSlots[i + 1], "Action") == 1 then
+                getTaggedObjects(actionSlots[i + 1], "Action")[1].setPositionSmooth(actionSlots[i].getPosition(), false,
+                    true)
+            end
+        end
+    end
+end
+
+--Refills the action tiles
+function refillActionTiles()
+    local actionSlots = { getObjectFromGUID("0f826a"), getObjectFromGUID("50435f"), getObjectFromGUID("0a527a"), getObjectFromGUID("4e7d6f"), getObjectFromGUID("af909b") }
+    local actionPile = getObjectFromGUID("f8b81a")
+    for i = 1, 5, 1 do
+        if actionSlots[i] and #getTaggedObjects(actionSlots[i], "Action") == 0 then
+            if actionPile and #actionPile.getObjects() ~= 0 then
+                actionPile.takeObject({
+                    position = actionSlots[i].getPosition(),
+                    smooth = true,
+                    rotation = { 0, 180, 0 }
+                })
+            end
+        end
+    end
+    Wait.time(function() refilling_action_tiles = false end, 2)
+end
+

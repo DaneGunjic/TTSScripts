@@ -1,0 +1,285 @@
+-- Setup screen and in-world UI helpers for the Nucleum project.
+
+function createSetupButtons()
+
+
+    BUTTON_Y = 0
+    BUTTON_SCALE = 1
+
+    createToggle('6b1f4a', ' Random \nNucleum Bonus', 3860, 1600, "Shuffle the bonuses a player receives when placing a Nucleum on a Power Plant.")
+    createToggle('968a28', ' Promo:\nHalf Tiles', 3860, 1600, "Players have a new space to place Contracts which grants an Action Fragment, allowing greater flexibility when taking action and placing rails.")
+    createToggle('5861f2', ' Expansion:\nAustralia', 3860, 1600, "")
+    createToggle('4821a2', ' Expansion:\nCourt of Progress', 3860, 1600, "")
+
+    BUTTON_Y = 0
+    BUTTON_SCALE = 1
+
+    PLAYER_COUNT = math.min(math.max(#getSeatedPlayers(), 2),4)
+    local board = getObjectFromGUID('3835be')
+    local bScale = 0.4*board.getScale()
+
+    board.createButton({
+        label="Start Game",
+        width = 3300,
+        height = 699,
+        position = {4/bScale.x,0.5,0/bScale.z},
+        scale = {1/bScale.x,1,1/bScale.z},
+        font_size = 549,
+        click_function = "startGame",
+        --tooltip = "Make sure all players are seated before pressing Start Game!",
+        color = {218/255,173/255,51/255},
+    })
+    board.createButton({
+        label="<",
+        width = 500,
+        height = 699,
+        position = {0/bScale.x,0.5,-1.5/bScale.z},
+        scale = {1/bScale.x,1,1/bScale.z},
+        font_size = 549,
+        click_function = "pCountDec",
+        color = {218/255,173/255,51/255},
+    })
+    board.createButton({
+        label=">",
+        width = 500,
+        height = 699,
+        position = {8/bScale.x,0.5,-1.5/bScale.z},
+        scale = {1/bScale.x,1,1/bScale.z},
+        font_size = 549,
+        click_function = "pCountInc",
+        color = {218/255,173/255,51/255},
+    })
+    board.createButton({
+        label="Number of Players: " .. tostring(PLAYER_COUNT),
+        width = 3300,
+        height = 699,
+        position = {4/bScale.x,0.5,-1.5/bScale.z},
+        scale = {1/bScale.x,1,1/bScale.z},
+        font_size = 350,
+        click_function = "empty",
+        color = {218/255,173/255,51/255},
+    })
+    board.createButton({
+        label="Manual Setup",
+        width = 5000,
+        height = 699,
+        position = {4/bScale.x,0.5,1.5/bScale.z},
+        scale = {0.5/bScale.x,0.5,0.5/bScale.z},
+        font_size = 549,
+        click_function = "manual",
+    })
+end
+
+function pCountInc()
+    PLAYER_COUNT = PLAYER_COUNT + 1
+    if PLAYER_COUNT > 4 then PLAYER_COUNT = 2 end
+    updateBoard()
+end
+function pCountDec()
+    PLAYER_COUNT = PLAYER_COUNT - 1
+    if PLAYER_COUNT < 2 then PLAYER_COUNT = 4 end
+    updateBoard()
+end
+
+function updateBoard()
+    local board = getObjectFromGUID('3835be')
+    board.editButton({index=3, label="Number of Players: " .. PLAYER_COUNT})
+end
+
+function onPlayerChangeColor(color)
+    if getObjectFromGUID('3835be') then
+        PLAYER_COUNT = math.min(math.max(#getSeatedPlayers(), 2),4)
+        updateBoard()
+    end
+end
+
+function manual()
+    for _,obj in ipairs(getAllObjects()) do
+        if obj.hasTag("UI") then obj.destruct() end
+    end
+    Notes.setNotes("")
+
+    --setup droppin
+    getSnapTable()
+end
+
+function createGroup(t)
+    for _,g in ipairs(t) do
+        FLAGS[g] = t
+    end
+end
+
+function toggleFlag(obj)
+    local fStr = obj.getGMNotes()
+    if fStr == '' then broadcastToAll("You forgot to set the GM notes") end
+    if FLAGS[fStr] == nil then broadcastToAll("You forgot to add to the flags table.") end
+    FLAGS[fStr] = not FLAGS[fStr]
+    updateToggle(obj)
+end
+
+function createToggle(guid, text, w, h, tool)
+    local obj = getObjectFromGUID(guid)
+    if obj then
+    if not h then h = 800 end
+        obj.createButton(
+            {
+                click_function = "toggleFlag",
+                label = '[ ]' .. text,
+                position = {0, BUTTON_Y, 0},
+                font_size = 500,
+                width = w,
+                height = h,
+            }
+        )
+        if tool then obj.editButton({index=0, tooltip = tool}) end
+        updateToggle(obj)
+    end
+end
+
+function updateToggle(obj)
+    local fStr = obj.getGMNotes()
+    local flag = FLAGS[fStr]
+    local app = ""
+    if flag then app = '[x]' else app = '[ ]' end
+    local bString = string.sub(obj.getButtons()[1].label, 4)
+
+    if flag then
+        obj.editButton({index=0,label=app..bString})
+        --set all other flags in group to false
+        local g = obj.getGUID()
+        if FLAGS[g] then
+            for _,guid in ipairs(FLAGS[g]) do
+                if g~=guid then
+                    local o = getObjectFromGUID(guid)
+                    local flag = o.getGMNotes()
+                    FLAGS[flag] = false
+                    updateToggle(o)
+                end
+            end
+        end
+    else
+        obj.editButton({index=0,label=app..bString})
+    end
+end
+
+function createScroll(guid, w, h, arrowOffset, arrowW)
+    local obj = getObjectFromGUID(guid)
+    if obj then
+        local f = obj.getGMNotes()
+        if f=="" then
+            broadcastToAll("You forgot to set the GM notes")
+            return
+        end
+        f_att = FLAGS[f .. '_ATT']
+        if not h then h = 800 end
+        if not arrowW then arrowW = 0.375*h end
+        obj.createButton(
+            {
+                click_function = "empty",
+                --label = f_att[FLAGS[f]][1],
+                --tooltip = f_att[FLAGS[f]][2],
+                position = {0, BUTTON_Y, 0},
+                font_size = 1000,
+                width = w,
+                height = h,
+            }
+        )
+        if not arrowOffset then arrowOffset = 0 end
+        obj.createButton(
+            {
+                click_function = "scrollFlagLeft",
+                label = "<",
+                position = {-(w/1000)*1.2-arrowOffset, BUTTON_Y, 0},
+                font_size = 1000,
+                width = arrowW,
+                height = h,
+            }
+        )
+        obj.createButton(
+            {
+                click_function = "scrollFlagRight",
+                label = ">",
+                position = {(w/1000)*1.2+arrowOffset, BUTTON_Y, 0},
+                font_size = 1000,
+                width = arrowW,
+                height = h,
+            }
+        )
+        updateScroll(obj,f_att,FLAGS[f])
+    end
+end
+
+function scrollFlagLeft(obj)
+    local fStr = obj.getGMNotes()
+    local ndx = FLAGS[fStr]
+    local att = FLAGS[fStr .. '_ATT']
+    local ndxMin = 1
+    local ndxMax = #att
+    if (ndx-1)<ndxMin then
+        ndx = ndxMax
+    else
+        ndx = ndx-1
+    end
+    FLAGS[fStr] = ndx
+    updateScroll(obj,att,ndx)
+end
+
+function scrollFlagRight(obj)
+    local fStr = obj.getGMNotes()
+    local ndx = FLAGS[fStr]
+    local att = FLAGS[fStr .. '_ATT']
+    local ndxMin = 1
+    local ndxMax = #att
+    if (ndx+1)>ndxMax then
+        ndx = ndxMin
+    else
+        ndx = ndx+1
+    end
+    FLAGS[fStr] = ndx
+    updateScroll(obj,att,ndx)
+end
+
+function updateScroll(obj,att,ndx)
+    obj.editButton({
+        index=0,
+        label=att[ndx][1],
+        tooltip = att[ndx][2],
+    })
+    obj.editButton({
+        index=1,
+        tooltip = att[ndx][2],
+    })
+    obj.editButton({
+        index=2,
+        tooltip = att[ndx][2],
+    })
+end
+
+function createLabel(guid, text)
+    local obj = getObjectFromGUID(guid)
+    if obj then
+        obj.createButton(
+            {
+                click_function = "empty",
+                label = text,
+                position = {0, BUTTON_Y, 0},
+                font_size = 1000,
+                width = 0,
+                height = 0,
+                font_color = "White",
+            }
+        )
+    end
+end
+
+function updateLabel(obj, value)
+    obj.setGMNotes(value)
+    local f = 1000
+    if value>=10 then f = 600 end
+    obj.editButton({
+        index = 0,
+        label = value,
+        font_size = f
+    })
+end
+

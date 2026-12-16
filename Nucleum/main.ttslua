@@ -1,0 +1,33 @@
+#include !\Nucleum\constants.ttslua
+#include !\Nucleum\utils.ttslua
+#include !\Nucleum\ui_manager.ttslua
+#include !\Nucleum\game_setup.ttslua
+#include !\Nucleum\end_game.ttslua
+
+function onLoad(saved_data)
+    game_started = false
+    if getObjectFromGUID('3835be') then
+        createSetupButtons()
+    else
+        getSnapTable()
+    end
+
+    -- Load saved state
+    if saved_data ~= nil and saved_data ~= "" then
+        local state = JSON.decode(saved_data)
+        init()
+        if #state ~= 0 then
+            player_VP = state[1]
+            eg_triggers = state[2]
+            eg_is_triggered = state[3]
+            kings_day_count = state[4]
+            game_started = state[5]
+            nucleum_placement_triggered = state[6]
+        end
+    end
+end
+
+function onSave()
+    local data_to_save = { player_VP, eg_triggers, eg_is_triggered, kings_day_count, game_started, nucleum_placement_triggered }
+    return JSON.encode(data_to_save)
+end

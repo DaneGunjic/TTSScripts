@@ -795,12 +795,6 @@ function createHexPlacementButtonsFromHexData(hexData)
 			handleHexPlacementClick(hexId, playerColor, altClick)
 		end
 
-		local label = tostring(hexId)
-		local n = tonumber(string.match(label, "^hex_(%d+)$"))
-		if n ~= nil then
-			label = tostring(n)
-		end
-
 		local buttonWidth = 300
 		local buttonHeight = 300
 		if hex.type == "castle" or hex.type == "cathedral"  or hex.type == "tower" then
@@ -810,7 +804,7 @@ function createHexPlacementButtonsFromHexData(hexData)
 
 		local ok = map.createButton({
 			click_function = fnName,
-			label = label,
+			label = "",
 			position = { -hex.x, 0.3, hex.z },
 			rotation = { 0, 0, 0 },
 			width = buttonWidth,

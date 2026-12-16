@@ -1,0 +1,235 @@
+-- Generic helper functions for the Nucleum project.
+
+function empty() end
+
+function multiDestruct(t)
+    for _,o in ipairs(t) do
+        if type(o)=='string' then
+            local obj = getObjectFromGUID(o)
+            if obj then
+                zoneDestruct(obj)
+            end
+        else
+            zoneDestruct(o)
+        end
+    end
+end
+
+function multiDestruct2(t)
+    for _,o in ipairs(t) do
+        if type(o)=='string' then
+            local obj = getObjectFromGUID(o)
+            if obj then
+                zoneDestruct2(obj)
+            end
+        else
+            zoneDestruct2(o)
+        end
+    end
+end
+
+function zoneDestruct(obj)
+    if obj.type == 'Scripting' then
+        local objs = obj.getObjects()
+        for _,o in ipairs(objs) do
+            o.destruct()
+        end
+        obj.destruct()
+    else
+        obj.destruct()
+    end
+end
+
+function zoneDestruct2(obj)
+    if obj.type == 'Scripting' then
+        local objs = obj.getObjects()
+        for _,o in ipairs(objs) do
+            if not o.hasTag('Purple') then o.destruct() end
+        end
+        obj.destruct()
+    else
+        obj.destruct()
+    end
+end
+
+function getIndexNumber(ndx)
+    local num = 1
+    if ndx >= 1 and ndx <= 3 then
+        num = 1
+    elseif ndx >= 4 and ndx <= 6 then
+        num = 2
+    elseif ndx >= 7 and ndx <= 9 then
+        num = 3
+    elseif ndx >= 10 and ndx <= 12 then
+        num = 4
+    end
+    return num
+end
+
+function findSlot(cityData,str)
+    for i,posData in ipairs(cityData) do
+        if typeMatch(str,posData[2]) then
+            return i
+        end
+    end
+end
+
+function typeMatch(str,strTable)
+    for _,check in ipairs(strTable) do
+        if str == check then return true end
+    end
+end
+
+function playerFilter(datum)
+    local type = type(datum)
+    if type == 'string' then return datum end
+    if PLAYER_COUNT == 3 then return datum[1] end
+end
+
+function removeTillGone(bag,str)
+    local flag = true
+    while flag do
+        flag = takeByGMNotes(bag,str,{})
+        if flag then flag.destruct() end
+    end
+end
+
+function takeByGMNotes(bag,str,parameters)
+    for _,obj in ipairs(bag.getObjects()) do
+        if obj.gm_notes == str then
+            parameters.guid = obj.guid
+            return bag.takeObject(parameters)
+        end
+    end
+    return nil
+end
+
+function string.split (inputstr, sep)
+        if sep == nil then
+                sep = "%s"
+        end
+        local t={}
+        for str in string.gmatch(inputstr, "([^"..sep.."]+)") do
+                table.insert(t, str)
+        end
+        return t
+end
+
+function table.shuffle(list)
+	for i = #list, 2, -1 do
+		local j = math.random(i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
+
+function shiftBoard(board,zone,destPos)
+    local objs = zone.getObjects()
+    local boardPos = board.getPosition()
+
+    board.setPosition(destPos)
+    for _,obj in ipairs(objs) do
+        if obj~=board then
+            local offset = obj.getPosition()-boardPos
+            obj.setPosition(destPos+offset)
+        end
+    end
+end
+
+function verticalSort(a,b)
+    return a.getPosition().z < b.getPosition().z
+end
+
+function antiVerticalSort(a,b)
+    return a.getPosition().z > b.getPosition().z
+end
+
+function horizontalSort(a,b)
+    return a.getPosition().x < b.getPosition().x
+end
+
+function antiHorizontalSort(a,b)
+    return a.getPosition().x > b.getPosition().x
+end
+
+function findClosestSnap(pos)
+    local winner = nil
+    local dist = 9999
+    for i,snap in ipairs(SNAP_TABLE) do
+        local score = Vector.distance(pos,snap[1])
+        if score < dist then
+            winner = i
+            dist = score
+        end
+    end
+    return SNAP_TABLE[winner]
+end
+
+function printLog(content)
+    if isDebug then
+        log(content)
+    end
+end
+
+function waitTime(amount)
+    local finished = false
+    Wait.time(function() finished = true end, amount)
+    while not finished do coroutine.yield(0) end
+end
+
+function waitFrames(frames)
+    while frames > 0 do
+       coroutine.yield(0)
+       frames = frames - 1
+    end
+end
+
+--Check if an object is inside a scripting zone
+function isObjInZone(obj, zone)
+    if obj == nil or zone == nil then return false end
+    local guid = obj.getGUID()
+    for i, o in pairs(zone.getObjects()) do
+        if o.getGUID() == guid then return true end
+    end
+    return false
+end
+
+--Get all objects in a zone that carry the given tag
+function getTaggedObjects(zone, tag)
+    local taggedObjects = {}
+    if zone ~= nil then
+        for _, obj in ipairs(zone.getObjects()) do
+            if obj then
+                if obj.hasTag(tag) then
+                    table.insert(taggedObjects, obj)
+                end
+            end
+        end
+    end
+    return taggedObjects
+end
+
+--Get a player color from an object's tags
+function getObjectColor(object)
+    for _, color in ipairs({ "Yellow", "Blue", "Red", "Teal", "Neutral" }) do
+        if object.hasTag(color) then return color end
+    end
+    return nil
+end
+
+--Get the list of active player board colors
+function getActiveBoards()
+    local active_boards = {}
+    for color, board_guid in pairs({ Yellow = "9ae661", Blue = "bf99a3", Red = "fa874a", Teal = "0c714b" }) do
+        if getObjectFromGUID(board_guid) then
+            table.insert(active_boards, color)
+        end
+    end
+    return active_boards
+end
+
+--Round a number to a given number of decimals
+function round(num, dec)
+    local mult = 10 ^ (dec or 0)
+    return math.floor(num * mult + 0.5) / mult
+end
+
