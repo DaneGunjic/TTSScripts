@@ -3,6 +3,7 @@
 #include !\Nucleum\ui_manager.ttslua
 #include !\Nucleum\game_setup.ttslua
 #include !\Nucleum\end_game.ttslua
+#include !\Nucleum\final_scoring.ttslua
 
 function onLoad(saved_data)
     game_started = false

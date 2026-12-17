@@ -1,0 +1,922 @@
+-- Final Scoring for the Nucleum project.
+-- Ported verbatim from original_code.ttslua (the "Final Scoring" section, L2514-3318),
+-- plus the small helper functions that section relies on.
+--
+-- !! NOT YET RUNNABLE ON ITS OWN !! The ported scoring calls into board infrastructure that
+-- has not been ported to this mod yet. Before finalScoring() will work you still need:
+--   1. createBuildingTable() / createNetworkGraphs() / reverseConnectionPair() and the
+--      graph/"ConnectedComponents" class library (original_code.ttslua L1-375, L3662-3929).
+--      They populate player_buildings, city_buildings, player_city_network_id, player_networks
+--      which fs_Milestones / fs_UltimateGoal / fs_Resources / fs_EnergizedBuildings read.
+--   2. The global building_zones table (built by the board setup: createZones + initBuildingTables12/34,
+--      original_code.ttslua L2112-2512). Without it createBuildingTable() errors on pairs(building_zones).
+--   3. createBuildingTable() must be called during setup, and player_buildings kept up to date as
+--      buildings/rails are placed (original wires this through onObjectDrop / onObjectEnterZone).
+--
+-- GUIDs (swapped to our save's confirmed values, taken from the mod's end_game.ttslua):
+--   score card object                 : "0ab63d"            (updateScoreCard)
+--   scoring-control object            : "ca2b26"            (finalScoring / fsp_FinalTotalVP; must script scoringInProgress())
+--   tech-zone (per color)             : 2eb5bf / 5fa85a / f07709 / e5eefa   (getPlayerExperiment, fs_UltimateGoal)
+--   milestone banner zones (7)        : a0787c / 24d482 / fba878 / 96bac1 / 96d166 / 3a2cb7 / bda489
+--                                       (original order kept: index 1 is the zero-space banner so it keeps the x0 multiplier)
+--   milestone section zones (4)       : 7265a9 / 5d2cd1 / 7e0fee / ecaabc
+--   party worker zones                : 925e71 / abeb10 / b6df6b / e10b72   (fs_Resources)  <-- STILL original: no mod values confirmed yet
+--   income-track zones (per color)    : fs_Income
+--   energized building GUIDs          : fs_EnergizedBuildings building_VP table
+--   thaler displays                   : bde843 / 10e0e0 / 0e8722 / 1a1588   (already confirmed in our mod)
+
+--------------------------------------------------------------------------
+-- Helpers (not already present in utils.ttslua)
+--------------------------------------------------------------------------
+
+--Yield the running coroutine for the given number of seconds (used by the fsp_* chain).
+function waitSeconds(seconds)
+    local startTime = os.time()
+
+    while os.time() - startTime < seconds do
+        coroutine.yield()
+    end
+end
+
+--Check if table contains key
+function setContains(set, key)
+    for _, element in ipairs(set) do
+        if element == key then return true end
+    end
+    return false
+end
+
+--Check if tile is flipped
+function isFlipped(tile)
+    local tileZRotation = tile.getRotation().z
+    if tileZRotation > 179 and tileZRotation < 181 then
+        return true
+    end
+    return false
+end
+
+--Get building type
+function getbuildingType(object)
+    if object then
+        for _, type in ipairs({ "Rail", "Residential", "Factory", "Laboratory", "Turbine", "Mine", "Worker" }) do
+            if object.hasTag(type) then return type end
+        end
+    end
+    return nil
+end
+
+--Get city of tile
+function getObjectCity(obj)
+    if obj then
+        for city, building_types in pairs(building_zones) do
+            for building_type, type_table in pairs(building_types) do
+                if building_type ~= "Rail" then
+                    for _, building_zone in ipairs(type_table) do
+                        if isObjInZone(obj, getObjectFromGUID(building_zone)) then return city end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--Retrieve players Experiment Letter
+function getPlayerExperiment(color)
+    local tech_zones = {Yellow = "2eb5bf", Blue = "5fa85a", Red = "f07709", Teal = "e5eefa"}
+    local tech_zone = getObjectFromGUID(tech_zones[color])
+    local experiment = getTaggedObjects(tech_zone, "Experiment")[1]
+
+    if experiment ~= nil then
+        return experiment.getName()
+    else return ""
+    end
+end
+
+--Check if tile is in city
+function isTileInCity(tile, city)
+    for city_tile_type, city_tile_type_table in pairs(building_zones[city]) do
+        for _, city_zone in ipairs(city_tile_type_table) do
+            for _, city_tile in ipairs(getTaggedObjects(getObjectFromGUID(city_zone), "Building")) do
+                if tile.getGUID() == city_tile.getGUID() then return true end
+            end
+            for _, city_tile in ipairs(getTaggedObjects(getObjectFromGUID(city_zone), "Mine")) do
+                if tile.getGUID() == city_tile.getGUID() then return true end
+            end
+            for _, city_tile in ipairs(getTaggedObjects(getObjectFromGUID(city_zone), "Turbine")) do
+                if tile.getGUID() == city_tile.getGUID() then return true end
+            end
+        end
+    end
+    return false
+end
+
+--------------------------------------------------------------------------
+-- Final Scoring (entry + calculation + presentation + score card)
+--------------------------------------------------------------------------
+
+----------------Final Scoring---------------------------------------
+--Start Final Scoring Process
+function finalScoring()
+    if game_started == true then
+        scoring_in_progress = true
+        getObjectFromGUID("ca2b26").call("scoringInProgress")
+
+        finalScoringCalculate()
+
+        Wait.time(function() log(final_scoring_VP) end, .5)
+        Wait.time(function() finalScoringPresentation() end, 1)
+    else
+        broadcastToAll("Game has not started yet!")
+    end
+end
+
+--Start Final Scoring Calculations
+function finalScoringCalculate()
+
+    final_scoring_VP = {
+        ["InitialVP"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Milestones"] = {
+            ["Urbanization"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Residences"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Factories"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Laboratories"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Mines"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Turbines"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Railways"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Energized Cities"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Zero"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            }
+        },
+        ["UltimateGoal"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Resources"] = {
+            ["Uranium"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Workers"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Thaler"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            }
+        },
+        ["Energized"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Income"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        },
+        ["Total"] = {
+            Yellow = 0,
+            Blue = 0,
+            Red = 0,
+            Teal = 0
+        }
+    }
+
+    createNetworkGraphs()
+
+    --Calculate Points
+    fs_InitialVP()
+    fs_Milestones()
+    fs_UltimateGoal()
+    fs_Resources()
+    fs_EnergizedBuildings()
+    fs_Income()
+    fs_Total()
+
+    updateScoreCard()
+
+    log(final_scoring_VP)
+end
+
+--Start Final Scoring Presentation
+function finalScoringPresentation()
+    printToAll("")
+    printToAll("")
+    printToAll("")
+    printToAll("--Final Scoring--")
+
+    getActiveBoards()
+
+    startLuaCoroutine(Global, "fsp_Milestones")
+end
+
+function updateScoreCard()
+    local xml_ids = {"Experiment_", "InitialVP_", "Milestones_", "UltimateGoal_", "Resources_", "Energized_", "Income_", "Total_"}
+    local score_card = getObjectFromGUID("0ab63d")
+    local score_card_xml = score_card.UI.getXmlTable()
+
+    --Players
+    for _, color in ipairs(getActiveBoards()) do
+        local player_steam_name = Player[color].steam_name
+        if player_steam_name == nil then
+            player_steam_name = color
+        end
+        score_card.UI.setValue("Player_" .. color, player_steam_name)
+    end
+
+    --Experiment
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Experiment_" .. color, getPlayerExperiment(color))
+    end
+
+    --Initial VP
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("InitialVP_" .. color, final_scoring_VP["InitialVP"][color])
+    end
+
+    --Milestones
+    local player_milestones_totals = { Yellow = 0, Blue = 0, Red = 0, Teal = 0 }
+    for milestone, milestone_table in pairs(final_scoring_VP["Milestones"]) do
+        for color, VP in pairs(milestone_table) do
+            player_milestones_totals[color] = player_milestones_totals[color] + VP
+        end
+    end
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Milestones_" .. color, player_milestones_totals[color])
+    end
+
+    --Ultimate Goal
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("UltimateGoal_" .. color, final_scoring_VP["UltimateGoal"][color])
+    end
+
+    --Resources
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Resources_" .. color, final_scoring_VP["Resources"]["Uranium"][color] + final_scoring_VP["Resources"]["Workers"][color] + final_scoring_VP["Resources"]["Thaler"][color])
+    end
+
+    --Energized Buildings
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Energized_" .. color, final_scoring_VP["Energized"][color])
+    end
+
+    --Income
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Income_" .. color, final_scoring_VP["Income"][color])
+    end
+
+    --Total
+    for _, color in ipairs(getActiveBoards()) do
+        score_card.UI.setValue("Total_" .. color, final_scoring_VP["Total"][color])
+    end
+end
+
+--Final Scoring Presentation Milestones
+function fsp_Milestones()
+    local milestone_banner_zones = { getObjectFromGUID("a0787c"), getObjectFromGUID("24d482"), getObjectFromGUID("fba878"),
+    getObjectFromGUID("96bac1"), getObjectFromGUID("96d166"), getObjectFromGUID("3a2cb7"),
+    getObjectFromGUID("bda489") }
+    local milestone_section_zones = { getObjectFromGUID("7265a9"), getObjectFromGUID("5d2cd1"), getObjectFromGUID("7e0fee"),
+    getObjectFromGUID("ecaabc") }
+
+    printToAll("")
+    printToAll("-- 1. Milestones VP--")
+
+    printToAll("Zero Space")
+    for color, VP in pairs(final_scoring_VP["Milestones"]["Zero"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+    waitSeconds(2)
+
+    for _, milestone_section in ipairs(milestone_section_zones) do
+        local milestoneName = getTaggedObjects(milestone_section, "Milestone")[1].getName()
+        printToAll(milestoneName)
+        for color, VP in pairs(final_scoring_VP["Milestones"][milestoneName]) do
+            if setContains(getActiveBoards(), color) then
+                printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+                moveVP(VP, color)
+            end
+        end
+        waitSeconds(2)
+    end
+
+    startLuaCoroutine(Global, "fsp_UltimateGoal")
+    return true
+end
+
+--Final Scoring Presentation Ultimate Goals
+function fsp_UltimateGoal()
+    printToAll("")
+    printToAll("-- 2. Ultimate Goal VP--")
+
+    for color, VP in pairs(final_scoring_VP["UltimateGoal"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+
+    waitSeconds(2)
+    startLuaCoroutine(Global, "fsp_Resources")
+    return true
+end
+
+--Final Scoring Presentation Resources
+function fsp_Resources()
+    printToAll("")
+    printToAll("-- 3. Resouces VP--")
+
+    for resource, color_table in pairs(final_scoring_VP["Resources"]) do
+        printToAll(resource .. ":")
+        for color, VP in pairs(color_table) do
+            if setContains(getActiveBoards(), color) then
+                printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+                moveVP(VP, color)
+            end
+        end
+        waitSeconds(2)
+    end
+
+    -- waitSeconds(2)
+    startLuaCoroutine(Global, "fsp_EnergizedBuildings")
+    return true
+end
+
+--Final Scoring Presentation Energized Buildings
+function fsp_EnergizedBuildings()
+    printToAll("")
+    printToAll("-- 4. Energized Buildings VP--")
+
+    for color, VP in pairs(final_scoring_VP["Energized"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+
+    waitSeconds(2)
+    startLuaCoroutine(Global, "fsp_Income")
+    return true
+end
+
+--Final Scoring Presentation Income
+function fsp_Income()
+    printToAll("")
+    printToAll("-- 5. Income VP--")
+
+    for color, VP in pairs(final_scoring_VP["Income"]) do
+        if setContains(getActiveBoards(), color) then
+            printToAll("   " .. color .. ": " .. VP, Color.fromString(color))
+            moveVP(VP, color)
+        end
+    end
+    startLuaCoroutine(Global, "fsp_FinalTotalVP")
+    return true
+end
+
+--Final Scoring Final Totals
+function fsp_FinalTotalVP()
+    printToAll("")
+    printToAll("")
+    printToAll("--Total VP--")
+
+    local final_score_rankings = {}
+    for _, color in ipairs(getActiveBoards()) do
+        table.insert(final_score_rankings, { color, player_VP[color] })
+    end
+
+    table.sort(final_score_rankings, function(a, b) return a[2] > b[2] end)
+    log(final_score_rankings)
+
+    local prev_VP = -1
+    local curr_rank = 1
+    for i, scores in ipairs(final_score_rankings) do
+        if scores[2] < prev_VP then curr_rank = curr_rank + 1 end
+        prev_VP = scores[2]
+        table.insert(scores, curr_rank)
+    end
+
+    for i, scores in ipairs(final_score_rankings) do
+        printToAll(scores[3] .. ". " .. scores[1] .. ": " .. scores[2] .. " VP", scores[1])
+    end
+
+    getObjectFromGUID("ca2b26").call("removeButton")
+    scoring_in_progress = false
+    return true
+end
+
+
+
+--Final Scoring Initial VP
+function fs_InitialVP()
+    for color, vp in pairs(player_VP) do
+        final_scoring_VP["InitialVP"][color] = vp
+    end
+end
+
+--Final Scoring Calculations Milestones
+function fs_Milestones()
+    local milestone_banner_zones = { getObjectFromGUID("a0787c"), getObjectFromGUID("24d482"), getObjectFromGUID("fba878"),
+    getObjectFromGUID("96bac1"), getObjectFromGUID("96d166"), getObjectFromGUID("3a2cb7"),
+    getObjectFromGUID("bda489") }
+
+    local milestone_section_zones = { getObjectFromGUID("7265a9"), getObjectFromGUID("5d2cd1"), getObjectFromGUID("7e0fee"),
+    getObjectFromGUID("ecaabc") }
+
+    --Milestone Calculation: Urbanization
+    function milestoneUrbanization(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = math.floor((#player_buildings[color]["Residential"] +
+                        #player_buildings[color]["Factory"] +
+                        #player_buildings[color]["Laboratory"]) / 2) * multi
+            final_scoring_VP["Milestones"]["Urbanization"][color] = vp + final_scoring_VP["Milestones"]["Urbanization"][color]
+        end
+    end
+
+    --Milestone Calculation: Residences
+    function milestoneResidences(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Residential"]) * multi
+            final_scoring_VP["Milestones"]["Residences"][color] = vp + final_scoring_VP["Milestones"]["Residences"][color]
+        end
+    end
+
+    --Milestone Calculation: Factories
+    function milestoneFactories(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Factory"]) * multi
+            final_scoring_VP["Milestones"]["Factories"][color] = vp + final_scoring_VP["Milestones"]["Factories"][color]
+        end
+    end
+
+    --Milestone Calculation: Laboratories
+    function milestoneLaboratories(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Laboratory"]) * multi
+            final_scoring_VP["Milestones"]["Laboratories"][color] = vp + final_scoring_VP["Milestones"]["Laboratories"][color]
+        end
+    end
+
+    --Milestone Calculation: Mines
+    function milestoneMines(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Mine"]) * multi
+            final_scoring_VP["Milestones"]["Mines"][color] = vp + final_scoring_VP["Milestones"]["Mines"][color]
+        end
+    end
+
+    --Milestone Calculation: Turbines
+    function milestoneTurbines(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = (#player_buildings[color]["Turbine"]) * multi
+            final_scoring_VP["Milestones"]["Turbines"][color] = vp + final_scoring_VP["Milestones"]["Turbines"][color]
+        end
+    end
+
+    --Milestone Calculation: Railways
+    function milestoneRailways(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local vp = math.floor((#player_buildings[color]["Rail"]) / 2) * multi
+            final_scoring_VP["Milestones"]["Railways"][color] = vp + final_scoring_VP["Milestones"]["Railways"][color]
+        end
+    end
+
+    --Milestone Calculation: Energized Cities
+    function milestoneEnergizedCities(marker, multi)
+        local color = getObjectColor(marker)
+        local energized_city_count = 0
+        if color ~= nil then
+            for city, _ in pairs(building_zones) do
+                if #building_zones[city]["Building"] > 0 then
+                    for _, zone_guid in ipairs(building_zones[city]["Building"]) do
+                        if #getTaggedObjects(getObjectFromGUID(zone_guid), "Building") == 1 then
+                            local player_building = getTaggedObjects(getObjectFromGUID(zone_guid), "Building")[1]
+                            if getObjectColor(player_building) == color and isFlipped(player_building) then
+                                energized_city_count = energized_city_count + 1
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+            local vp = energized_city_count * multi
+            final_scoring_VP["Milestones"]["Energized Cities"][color] = vp + final_scoring_VP["Milestones"]["Energized Cities"][color]
+        end
+    end
+
+    for _, milestone_section in ipairs(milestone_section_zones) do
+        local milestone = getTaggedObjects(milestone_section, "Milestone")[1]
+        for _, marker in ipairs(getTaggedObjects(milestone_section, "Star")) do
+            for multi, banner_zone in ipairs(milestone_banner_zones) do
+                if isObjInZone(marker, banner_zone) then
+                    if milestone.getName() == "Urbanization" then
+                        milestoneUrbanization(marker, multi - 1)
+                    elseif milestone.getName() == "Residences" then
+                        milestoneResidences(marker, multi - 1)
+                    elseif milestone.getName() == "Factories" then
+                        milestoneFactories(marker, multi - 1)
+                    elseif milestone.getName() == "Laboratories" then
+                        milestoneLaboratories(marker, multi - 1)
+                    elseif milestone.getName() == "Mines" then
+                        milestoneMines(marker, multi - 1)
+                    elseif milestone.getName() == "Turbines" then
+                        milestoneTurbines(marker, multi - 1)
+                    elseif milestone.getName() == "Railways" then
+                        milestoneRailways(marker, multi - 1)
+                    elseif milestone.getName() == "Energized Cities" then
+                        milestoneEnergizedCities(marker, multi - 1)
+                    end
+                end
+            end
+        end
+    end
+
+    --Zero Space
+    for _, color in ipairs(getActiveBoards()) do
+        local markers = #getTaggedObjects(getObjectFromGUID("a0787c"), color)
+        local vp = markers * -3
+        final_scoring_VP["Milestones"]["Zero"][color] = vp + final_scoring_VP["Milestones"]["Zero"][color]
+    end
+
+    return true
+end
+
+--Final Scoring Calculations Ultimate Goal
+function fs_UltimateGoal()
+
+    --Built Cities (A)
+    function ultimateGoalA(color)
+        local city_list = {}
+
+        for building_type, building_table in pairs(player_buildings[color]) do
+            for _, building_obj in ipairs(building_table) do
+                for city, _ in pairs(building_zones) do
+                    if isTileInCity(building_obj, city) then
+                        table.insert(city_list, city)
+                    end
+                end
+            end
+        end
+
+        local city_list_unique = {}
+        local seen = {}
+        for _, value in ipairs(city_list) do
+            if not seen[value] then
+                table.insert(city_list_unique, value)
+                seen[value] = true
+            end
+        end
+
+        local vp = 0
+        if #city_list_unique >= 9 then
+            vp = 21
+        elseif #city_list_unique >= 7 then
+            vp = 10
+        elseif #city_list_unique >= 5 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --10+ Milestone Markers (B)
+    function ultimateGoalB(color)
+        local milestone_banner_zones = { getObjectFromGUID("a0787c"), getObjectFromGUID("24d482"), getObjectFromGUID("fba878"),
+        getObjectFromGUID("96bac1"), getObjectFromGUID("96d166"), getObjectFromGUID("3a2cb7"),
+        getObjectFromGUID("bda489") }
+
+        local marker_10_count = 0
+        marker_10_count = marker_10_count + #getTaggedObjects(milestone_banner_zones[5], color) +
+        #getTaggedObjects(milestone_banner_zones[6], color) + #getTaggedObjects(milestone_banner_zones[7], color)
+        local vp = 0
+        if marker_10_count >= 3 then
+            vp = 21
+        elseif marker_10_count >= 2 then
+            vp = 10
+        elseif marker_10_count >= 1 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Energized Buildings (C)
+    function ultimateGoalC(color)
+        local energized_buildings_count = 0
+
+        for _, building_type in ipairs({"Residential", "Factory", "Laboratory"}) do
+            for _, player_building in ipairs(player_buildings[color][building_type]) do
+                if isFlipped(player_building) then
+                    energized_buildings_count = energized_buildings_count + 1
+                end
+            end
+        end
+
+        local vp = 0
+        if energized_buildings_count >= 8 then
+            vp = 21
+        elseif energized_buildings_count >= 6 then
+            vp = 10
+        elseif energized_buildings_count >= 4 then
+            vp = 4
+        end
+
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Rails (D)
+    function ultimateGoalD(color)
+        local railway_count = #player_buildings[color]["Rail"]
+
+        local vp = 0
+        if railway_count >= 10 then
+            vp = 21
+        elseif railway_count >= 8 then
+            vp = 10
+        elseif railway_count >= 6 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Calculate Points for each player using above functions
+    for color, tech_zone in pairs({ Yellow = "2eb5bf", Blue = "5fa85a", Red = "f07709", Teal = "e5eefa" }) do
+        for _, tech_tile in ipairs(getTaggedObjects(getObjectFromGUID(tech_zone), "Technology")) do
+            if tech_tile.getGUID() == "c2cf98" then
+                ultimateGoalA(color)
+            elseif tech_tile.getGUID() == "0aa734" then
+                ultimateGoalB(color)
+            elseif tech_tile.getGUID(color) == "dedf6e" then
+                ultimateGoalC(color)
+            elseif tech_tile.getGUID() == "d79c74" then
+                ultimateGoalD(color)
+            end
+        end
+    end
+
+    return true
+end
+
+--Final Scoring Calculations Resources
+function fs_Resources()
+    --Urainium
+    for _, color in ipairs(getActiveBoards()) do
+        local uranium_count = 0
+        for _, mine in ipairs(player_buildings[color]["Mine"]) do
+            local mine_zone = mine.getZones()[1]
+            uranium_count = uranium_count + #getTaggedObjects(mine_zone, "Uranium")
+        end
+        local uranium_VP = math.floor(uranium_count / 2)
+        final_scoring_VP["Resources"]["Uranium"][color] = uranium_VP
+    end
+
+    --Workers
+    for color, zone_guid in pairs({ Yellow = "925e71", Blue = "abeb10", Red = "b6df6b", Teal = "e10b72" }) do
+        final_scoring_VP["Resources"]["Workers"][color] = math.floor(#getTaggedObjects(getObjectFromGUID(zone_guid),
+            "Worker") / 2)
+    end
+
+    --Thaler
+    for _, player_thaler_guid in ipairs({ "bde843", "10e0e0", "0e8722", "1a1588" }) do
+        if getObjectFromGUID(player_thaler_guid) then
+            local thaler_object = getObjectFromGUID(player_thaler_guid)
+            local thaler_value = thaler_object.call("getValue")
+            local color = getObjectColor(thaler_object)
+            local vp = math.floor(thaler_value / 5)
+            if color ~= nil then
+                final_scoring_VP["Resources"]["Thaler"][color] = vp
+            end
+        end
+    end
+    return true
+end
+
+--Final Scoring Calculations Energized Buildings
+function fs_EnergizedBuildings()
+    --Final Scoring Calculation: Energized Government Buildings
+    function fs_EnergizedGovernmentVP(tile, multi)
+        if tile then
+            local tile_color = getObjectColor(tile)
+            local tile_network_id = player_city_network_id[getObjectColor(tile)][getObjectCity(tile)]
+            local tile_type = getbuildingType(tile)
+            local VP = 0
+
+            if tile_network_id ~= nil then
+                for _, city in pairs(player_networks[tile_color][tile_network_id + 1]) do
+                    VP = VP + #city_buildings[city][tile_type]
+                end
+            else return 0
+            end
+
+            return VP * multi
+        end
+
+        return 0
+    end
+
+    local building_VP = {
+        --Yellow
+        ["69c58f"] = 1,
+        ["cd0ccf"] = 2,
+        ["2d0c93"] = 2,
+        ["e409ac"] = 3,
+        ["05d86f"] = 4,
+        ["3f1ae0"] = 5,
+        ["5999af"] = 5,
+        ["07f555"] = 6,
+        ["0b8a24"] = 5,
+        ["640afc"] = fs_EnergizedGovernmentVP(getObjectFromGUID("640afc"), 2),
+        ["821ced"] = fs_EnergizedGovernmentVP(getObjectFromGUID("821ced"), 2),
+        ["826162"] = fs_EnergizedGovernmentVP(getObjectFromGUID("826162"), 3),
+        --Blue
+        ["ebf280"] = 1,
+        ["286241"] = 2,
+        ["9de3bc"] = 2,
+        ["0fce27"] = 3,
+        ["7fc044"] = 4,
+        ["ae1a93"] = 5,
+        ["36d57a"] = 5,
+        ["18344e"] = 6,
+        ["4fc0b1"] = 5,
+        ["9c12bd"] = fs_EnergizedGovernmentVP(getObjectFromGUID("9c12bd"), 2),
+        ["4c3173"] = fs_EnergizedGovernmentVP(getObjectFromGUID("4c3173"), 2),
+        ["7835c8"] = fs_EnergizedGovernmentVP(getObjectFromGUID("7835c8"), 3),
+        --Red
+        ["b7f603"] = 1,
+        ["a61f8b"] = 2,
+        ["3ceaf1"] = 2,
+        ["3ce369"] = 3,
+        ["61c707"] = 4,
+        ["43ee49"] = 5,
+        ["07f4e8"] = 5,
+        ["9a0151"] = 6,
+        ["93d783"] = 5,
+        ["4b0823"] = fs_EnergizedGovernmentVP(getObjectFromGUID("4b0823"), 2),
+        ["ff6768"] = fs_EnergizedGovernmentVP(getObjectFromGUID("ff6768"), 2),
+        ["d23bb1"] = fs_EnergizedGovernmentVP(getObjectFromGUID("d23bb1"), 3),
+        --Teal
+        ["c58c0e"] = 1,
+        ["237fdf"] = 2,
+        ["47f6bf"] = 2,
+        ["039923"] = 3,
+        ["88988f"] = 4,
+        ["f92c75"] = 5,
+        ["1d6c5a"] = 5,
+        ["922d4c"] = 6,
+        ["f74d4f"] = 5,
+        ["ae3d33"] = fs_EnergizedGovernmentVP(getObjectFromGUID("ae3d33"), 2),
+        ["da5dce"] = fs_EnergizedGovernmentVP(getObjectFromGUID("da5dce"), 2),
+        ["dfada1"] = fs_EnergizedGovernmentVP(getObjectFromGUID("dfada1"), 3)
+    }
+
+    for color, player_table in pairs(player_buildings) do
+        if color ~= "Neutral" then
+            local vp = 0
+            for tile_type, tiles in pairs(player_table) do
+                for _, tile in ipairs(tiles) do
+                    if isFlipped(tile) and tile.hasTag("Building") then
+                        if isTileInCity(tile, "Praha") then
+                            vp = vp + (building_VP[tile.getGUID()] * 2)
+                        else
+                            vp = vp + building_VP[tile.getGUID()]
+                        end
+                    end
+                end
+            end
+            final_scoring_VP["Energized"][color] = vp
+        end
+    end
+    return true
+end
+
+--Final Scoring Calculations Income
+function fs_Income()
+    for color, table in pairs({
+        Yellow = { "b1d970", "dc00fe", "86471a" },
+        Blue = { "131f33", "3ee34f", "2a8979" },
+        Red = { "28f270", "24f7a6", "2eda8b" },
+        Teal = { "1ece14", "382755", "8624eb" },
+    }) do
+        local vp = 0
+        for i, guid in ipairs(table) do
+            local multi = 0
+            if i == 1 then
+                multi = 3
+            elseif i == 2 then
+                multi = 6
+            elseif i == 3 then
+                multi = 10
+            end
+            vp = vp + (#getTaggedObjects(getObjectFromGUID(guid), "Income") * multi)
+        end
+        final_scoring_VP["Income"][color] = vp
+    end
+    return true
+end
+
+--Final Scoring Total
+function fs_Total()
+
+    --Initial
+    for color, vp in pairs(final_scoring_VP["InitialVP"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+
+    --Milestones
+    for milestone, milestone_table in pairs(final_scoring_VP["Milestones"]) do
+        for color, vp in pairs(milestone_table) do
+            final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+        end
+    end
+
+    --Ultimate Goal
+    for color, vp in pairs(final_scoring_VP["UltimateGoal"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+
+    --Resources
+    for resource, color_table in pairs(final_scoring_VP["Resources"]) do
+        for color, vp in pairs(color_table) do
+            final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+        end
+    end
+
+    --Energized Buildings
+    for color, vp in pairs(final_scoring_VP["Energized"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+
+    --Income
+    for color, vp in pairs(final_scoring_VP["Income"]) do
+        final_scoring_VP["Total"][color] = vp + final_scoring_VP["Total"][color]
+    end
+end

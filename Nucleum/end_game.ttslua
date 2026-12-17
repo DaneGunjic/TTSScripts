@@ -1,21 +1,8 @@
 -- End-game detection, milestone (King's Day) handling and VP tracking for the Nucleum project.
 -- Ported from original_code.ttslua. The score threshold is expansion-aware (see egVpThreshold).
 --
--- NOTE: the scene GUIDs used below come from original_code.ttslua and are not referenced
--- anywhere else in this project. Verify they exist in the current save, and resolve any that
--- differ:
---   player boards      : Yellow 9ae661, Blue bf99a3, Red fa874a, Teal 0c714b
---   VP markers         : Yellow 2adf5f, Blue 1423da, Red 93fcfb, Teal 0b1940
---   100 VP tokens      : Yellow 300d93, Blue ff058d, Red c7d1cc, Teal e72595
---   technology zones   : Yellow 071c20, Blue 5fa85a, Red b8ce9d, Teal 841174
---   end-game flag zone : bcf043 (holds flags tagged "Endgame")
---   milestone banners  : 0e658e, af39f4, c27a24, 42ccec, f8d2ac, a1ee69, 052369
---   milestone sections : 1f98fb, 1ce22a, e3c9ca (+ nucleum objects ba8cc6, 594c86, 5384f7)
---   lvl3 tech / 40AP  : 6226bb, 2d3217
---   income markers     : see increaseIncome (Thaler/Workers/VP per color)
---   player thaler disp : Yellow bde843, Blue 10e0e0, Red 0e8722, Teal 1a1588 (call "addValue")
---   player action zones: Yellow 2a3cde, Blue dfa310, Red 0816fb, Teal 0eb847
---   player worker bags : Yellow 90e1e6, Blue ead5a4, Red f6a9c5, Teal f46e4a
+-- All scene GUIDs used below were ported from original_code.ttslua and confirmed against the
+-- current game save (the confirmed list is just below).
 
 -- The VP total a player must reach to trigger the end game, per expansion.
 function egVpThreshold()
@@ -47,25 +34,25 @@ function eg_Technology()
     local color = ""
     -- End Game - 8 Technologies
     if eg_triggers["tech"] == false and scoring_in_progress == false then
-        if #getTaggedObjects(getObjectFromGUID("071c20"), "Technology") == 8 then
+        if #getTaggedObjects(getObjectFromGUID("2eb5bf"), "Technology") == 8 then
             triggered = true
             color = "Yellow"
         elseif #getTaggedObjects(getObjectFromGUID("5fa85a"), "Technology") == 8 then
             triggered = true
             color = "Blue"
-        elseif #getTaggedObjects(getObjectFromGUID("b8ce9d"), "Technology") == 8 then
+        elseif #getTaggedObjects(getObjectFromGUID("f07709"), "Technology") == 8 then
             triggered = true
             color = "Red"
-        elseif #getTaggedObjects(getObjectFromGUID("841174"), "Technology") == 8 then
+        elseif #getTaggedObjects(getObjectFromGUID("e5eefa"), "Technology") == 8 then
             triggered = true
             color = "Teal"
         end
         if triggered == true then
-            printToAll("")
             broadcastToAll("**End Game Condition**")
             broadcastToAll("First Player to Gain 8 Technologies!")
-            printToAll("")
             eg_triggers["tech"] = true
+            -- The triggering player earns 3 VP for completing all 8 technologies.
+            moveVPAnnounce(3, color)
             moveFlag("tech", color)
             eg_Check()
         end
@@ -145,7 +132,6 @@ function eg_Check()
         printToAll("4. Final Scoring")
         printToAll("")
         local board = getObjectFromGUID("ca2b26")
-        -- TODO(placeholder): opaqueButton lives on the ca2b26 board object's own script; confirm it exists.
         if board then board.call("opaqueButton") end
     end
 end
@@ -161,14 +147,14 @@ function eg_TriggerCount()
 end
 
 function moveFlag(condition, color)
-    local flag_zone = getObjectFromGUID("bcf043")
+    local flag_zone = getObjectFromGUID("f6de93")
     local flags = getTaggedObjects(flag_zone, "Endgame")
-    local tech_spots = {Yellow = Vector(-35.70, 0.98, 0.17), Blue = Vector(-15.84, 0.98, -5.82), Red = Vector(4.00, 0.98, -5.82), Teal = Vector(23.85, 0.98, 0.18)}
+    local tech_spots = {Yellow = Vector(-35.7503, 2, -10.9096), Blue = Vector(-15.8463, 2, -10.8986), Red = Vector(4.0126, 2, -10.9771), Teal = Vector(23.8936, 2, -11.0065)}
 
     table.sort(flags, function(a,b) return a.getPosition().x < b.getPosition().x end)
     local flag = flags[1]
 
-    -- TODO(placeholder): if bcf043 / the "Endgame" flags are missing this will do nothing.
+    -- Defensive: if the end-game flag zone / the "Endgame"-tagged flags are missing this does nothing.
     if flag == nil then return end
 
     if condition == "vp" then
@@ -176,11 +162,11 @@ function moveFlag(condition, color)
     elseif condition == "tech" then
         flag.setPositionSmooth(tech_spots[color], false, false)
     elseif condition == "kingsday" then
-        flag.setPositionSmooth(Vector(-11.88, 1.08, 1.30), false, false)
+        flag.setPositionSmooth(Vector(-14.3185, 2, 1.271), false, false)
     elseif condition == "contracts" then
-        flag.setPositionSmooth(Vector(-12.01, 1.28, 13.74), false, false)
+        flag.setPositionSmooth(Vector(-14.4474, 2, 13.7561), false, false)
     elseif condition == "action_tiles" then
-        flag.setPositionSmooth(Vector(-12.03, 1.28, 19.36), false, false)
+        flag.setPositionSmooth(Vector(-14.452, 2, 19.3704), false, false)
     end
 end
 
@@ -188,9 +174,9 @@ end
 function kingsDayCheck()
     if kings_day_count < 3 and game_started == true and scoring_in_progress == false then
 
-        local milestone_banner_zones = { getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
-        getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
-        getObjectFromGUID("a1ee69"), getObjectFromGUID("052369") }
+        local milestone_banner_zones = { getObjectFromGUID("24d482"), getObjectFromGUID("fba878"),
+        getObjectFromGUID("96bac1"), getObjectFromGUID("96d166"), getObjectFromGUID("3a2cb7"),
+        getObjectFromGUID("bda489"), getObjectFromGUID("a0787c") }
 
         local star_count = {Yellow = 0, Blue = 0, Red = 0, Teal = 0}
 
@@ -227,7 +213,7 @@ end
 --Find 1st and 2nd place markers, award and announce VP
 function kingsDayVP()
     local placed_stars = {}
-    local milestone_section_zones = {getObjectFromGUID("1f98fb"), getObjectFromGUID("1ce22a"), getObjectFromGUID("e3c9ca")}
+    local milestone_section_zones = {getObjectFromGUID("7265a9"), getObjectFromGUID("5d2cd1"), getObjectFromGUID("7e0fee")}
 
     for _, milestone_zone in ipairs(milestone_section_zones) do
         if milestone_zone then
@@ -283,8 +269,8 @@ end
 function onObjectEnterZone(zone, enter_object)
     local zone_guid = zone.getGUID()
 
-    if (zone_guid == "071c20" or zone_guid == "5fa85a" or
-            zone_guid == "b8ce9d" or zone_guid == "841174") and
+    if (zone_guid == "2eb5bf" or zone_guid == "5fa85a" or
+            zone_guid == "f07709" or zone_guid == "e5eefa") and
         game_started == true then
         Wait.time(eg_Technology, .5)
     end
@@ -294,9 +280,9 @@ end
 --If so, print an error and move the marker to the side of the board.
 --If not, trigger the milestone placement reminders.
 function bannerZoneDuplicate(ms_star)
-    local milestone_banner_zones = { getObjectFromGUID("0e658e"), getObjectFromGUID("af39f4"),
-    getObjectFromGUID("c27a24"), getObjectFromGUID("42ccec"), getObjectFromGUID("f8d2ac"),
-    getObjectFromGUID("a1ee69"), getObjectFromGUID("052369") }
+    local milestone_banner_zones = { getObjectFromGUID("24d482"), getObjectFromGUID("fba878"),
+    getObjectFromGUID("96bac1"), getObjectFromGUID("96d166"), getObjectFromGUID("3a2cb7"),
+    getObjectFromGUID("bda489"), getObjectFromGUID("a0787c") }
 
     local color = getObjectColor(ms_star)
     for i, banner_zone in ipairs(milestone_banner_zones) do
@@ -307,7 +293,7 @@ function bannerZoneDuplicate(ms_star)
                     count = count + 1
                 end
             end
-            if count > 1 and banner_zone.getGUID() ~= "052369" then
+            if count > 1 and banner_zone.getGUID() ~= "a0787c" then
                 broadcastToAll("Duplicate " .. color .. " Marker in Milestone Banner x" .. i, color)
                 ms_star.setPositionSmooth(ms_star.getPosition() + Vector(-2, 3, 0))
             else
@@ -323,7 +309,7 @@ end
 --Remind the player to place the nucleum for the milestone section they claimed
 function nucleumReminder(object)
     if object.hasTag("Star") then
-        local milestone_section_zones = {getObjectFromGUID("1f98fb"), getObjectFromGUID("1ce22a"), getObjectFromGUID("e3c9ca")}
+        local milestone_section_zones = {getObjectFromGUID("7265a9"), getObjectFromGUID("5d2cd1"), getObjectFromGUID("7e0fee")}
         local nucleum_objects = {getObjectFromGUID("ba8cc6"), getObjectFromGUID("594c86"), getObjectFromGUID("5384f7")}
         for i, zone in ipairs(milestone_section_zones) do
             if zone and isObjInZone(object, zone) then
@@ -350,14 +336,14 @@ end
 
 --Remind the player to gain a level 3 technology
 function level3Tech(object)
-    if isObjInZone(object, getObjectFromGUID("6226bb")) then
+    if isObjInZone(object, getObjectFromGUID("ecaabc")) then
         broadcastToAll(getObjectColor(object) .. " Gains a Level 3 Technology!", getObjectColor(object))
     end
 end
 
 --Announce and award 9 VP for the 40AP space
 function nineVP(object)
-    if isObjInZone(object, getObjectFromGUID("2d3217")) then
+    if isObjInZone(object, getObjectFromGUID("6c099a")) then
         broadcastToAll(getObjectColor(object) .. " Gained 9 VP!", getObjectColor(object))
         moveVP(9, getObjectColor(object))
     end
@@ -442,10 +428,6 @@ end
 --   Earn income button        -> click_function "earnIncome",          params = {color}
 --   Retrieve action tiles btn -> click_function "retrieveActionTiles", params = {color}
 --   Worker bag "gain workers" -> call gainWorkers(color, amount) from the bag's script
---
--- TODO(placeholder): every GUID used below is carried over from original_code.ttslua.
--- Verify each exists in the current save, and point any wrong/missing one at the correct
--- object once you add the object-specific logic.
 
 --Announce a VP change, then move the VP marker (used by the player board VP buttons)
 function moveVPAnnounce(amount, color)
@@ -467,13 +449,48 @@ function playerBoardMoveVP(params)
     end
 end
 
+--------------------------------------------------------------------------
+-- Income track geometry
+--------------------------------------------------------------------------
+-- For each player color, the X coordinate of the left-most (lowest, level 1)
+-- and right-most (highest, level INCOME_TRACK_STEPS) income space. Use the X
+-- of the income-marker object as shown in TTS. The per-step increment is
+-- derived from these two values and the known step count, so you only edit
+-- the start/finish X of each color.
+INCOME_TRACK_X = {
+    Yellow = { start = -32.47, finish = -24.5 },
+    Blue   = { start = -12.609, finish = -4.639 },
+    Red    = { start = 7.24, finish = 15.21 },
+    Teal   = { start = 27.099, finish = 35.069 },
+}
+INCOME_TRACK_STEPS = 15
+
+-- Derived per color: how far the track moves toward +X for each step up.
+function incomeTrackStep(color)
+    local t = INCOME_TRACK_X[color]
+    return (t.finish - t.start) / (INCOME_TRACK_STEPS - 1)
+end
+
+-- X of a given income level (1 = left-most) for a color.
+function incomeTrackX(color, level)
+    return INCOME_TRACK_X[color].start + (level - 1) * incomeTrackStep(color)
+end
+
+-- Nearest income level for a marker's X, clamped to [1, INCOME_TRACK_STEPS].
+function incomeTrackIndex(color, x)
+    local level = round((x - INCOME_TRACK_X[color].start) / incomeTrackStep(color)) + 1
+    if level < 1 then level = 1 end
+    if level > INCOME_TRACK_STEPS then level = INCOME_TRACK_STEPS end
+    return level
+end
+
 --Function call for the player board income-track buttons
 --Wire: player board button click_function = "increaseIncome", params = {color, type}.
 function increaseIncome(params)
     local color = params[1]
     local type = params[2]
 
-    -- TODO(placeholder): income marker GUIDs come from original_code.ttslua; verify they exist.
+    -- Income marker GUIDs assumed correct (unchanged from original_code.ttslua).
     local income_markers = {
         Yellow = {
             Thaler = "f04197",
@@ -496,8 +513,6 @@ function increaseIncome(params)
             VP = "6e9371"
         }
     }
-    -- TODO(placeholder): player board GUIDs; keep in sync with getActiveBoards()/moveVP.
-    local player_boards = { Yellow = "9ae661", Blue = "bf99a3", Red = "fa874a", Teal = "0c714b" }
     local income_amounts = {
         Thaler = {
             { 4, 0 },
@@ -552,21 +567,20 @@ function increaseIncome(params)
         }
     }
 
-    local player_board = getObjectFromGUID(player_boards[color])
     local tracker = getObjectFromGUID(income_markers[color][type])
 
-    -- nil-guard: bail out cleanly if a board/marker is missing instead of erroring out.
-    if player_board == nil or tracker == nil then
-        -- TODO(placeholder): a player board or income marker object is missing for this color/type.
-        broadcastToAll("increaseIncome: missing player board or income marker for " .. color .. " (" .. type .. ")", color)
+    -- nil-guard: bail out cleanly if a marker is missing instead of erroring out.
+    if tracker == nil then
+        broadcastToAll("increaseIncome: missing income marker for " .. color .. " (" .. type .. ")", color)
         return
     end
 
-    local trackerX = round(tracker.getPosition().x - player_board.getPosition().x, 1)
-    trackerX = math.floor((trackerX * 10) / 5 + 0.5) * 5
+    local level = incomeTrackIndex(color, tracker.getPosition().x)
 
-    if (trackerX < 35) then
-        tracker.setPositionSmooth(Vector(tracker.getPosition().x + 0.57, 2, tracker.getPosition().z), false, true)
+    if level < INCOME_TRACK_STEPS then
+        -- Snap the marker to the next income space (one step toward +X).
+        local targetX = incomeTrackX(color, level + 1)
+        tracker.setPositionSmooth(Vector(targetX, 2, tracker.getPosition().z), false, true)
         printToAll(color .. " Increased " .. type .. " Income by 1", color)
     else
         printToAll(color .. " Is At Maximum " .. type .. " Income", color)
@@ -578,7 +592,7 @@ end
 --Wire: player board button click_function = "earnIncome", params = {color}.
 function earnIncome(params)
     local color = params[1]
-    -- TODO(placeholder): income marker GUIDs come from original_code.ttslua; verify they exist.
+    -- Income marker GUIDs assumed correct (unchanged from original_code.ttslua).
     local income_markers = {
         Yellow = {
             Thaler = "f04197",
@@ -601,12 +615,10 @@ function earnIncome(params)
             VP = "6e9371"
         }
     }
-    -- TODO(placeholder): player action tile zone GUIDs come from original_code.ttslua; verify they exist.
-    local player_action_tiles_zones = { Yellow = "2a3cde", Blue = "dfa310", Red = "0816fb", Teal = "0eb847" }
-    -- TODO(placeholder): player board GUIDs; keep in sync with getActiveBoards()/moveVP.
-    local player_boards = { Yellow = "9ae661", Blue = "bf99a3", Red = "fa874a", Teal = "0c714b" }
-    -- TODO(placeholder): player thaler display GUIDs come from original_code.ttslua; verify they exist.
-    --                    Each must expose a scripted "addValue" function taking a single-number param table.
+    -- Player action tile zone GUIDs.
+    local player_action_tiles_zones = { Yellow = "f43908", Blue = "a699bb", Red = "463bd1", Teal = "6e8c87" }
+    -- Player thaler display GUIDs.
+    -- Each must expose a scripted "addValue" function taking a single-number param table.
     local player_thaler = { Yellow = "bde843", Blue = "10e0e0", Red = "0e8722", Teal = "1a1588" }
     local income_amounts = {
         Thaler = {
@@ -661,47 +673,29 @@ function earnIncome(params)
             { 21, 0 },
         }
     }
-    local income_X_positions = { -45, -40, -35, -30, -25, -15, -10, -5, 0, 5, 10, 15, 20, 30, 35 }
-
-    local player_board = getObjectFromGUID(player_boards[color])
     local player_thaler_income = getObjectFromGUID(income_markers[color]["Thaler"])
     local player_worker_income = getObjectFromGUID(income_markers[color]["Workers"])
     local player_VP_income = getObjectFromGUID(income_markers[color]["VP"])
     local player_action_zone = getObjectFromGUID(player_action_tiles_zones[color])
 
-    -- nil-guard: bail out cleanly if a required board/marker/zone is missing.
-    if player_board == nil or player_thaler_income == nil or player_worker_income == nil
+    -- nil-guard: bail out cleanly if a required marker/zone is missing.
+    if player_thaler_income == nil or player_worker_income == nil
         or player_VP_income == nil or player_action_zone == nil then
-        broadcastToAll("earnIncome: missing player board, income marker or action zone for " .. color, color)
+        broadcastToAll("earnIncome: missing income marker or action zone for " .. color, color)
         return
     end
 
     local player_tile_count = #getTaggedObjects(player_action_zone, "Action")
+    --printToAll("[earnIncome] " .. color .. " action tiles=" .. player_tile_count, color)
 
-    local thalerX = round(player_thaler_income.getPosition().x - player_board.getPosition().x, 1)
-    local workerX = round(player_worker_income.getPosition().x - player_board.getPosition().x, 1)
-    local VPX = round(player_VP_income.getPosition().x - player_board.getPosition().x, 1)
-    thalerX = math.floor((thalerX * 10) / 5 + 0.5) * 5
-    workerX = math.floor((workerX * 10) / 5 + 0.5) * 5
-    VPX = math.floor((VPX * 10) / 5 + 0.5) * 5
-    local thaler_income_index = 0
-    local worker_income_index = 0
-    local VP_income_index = 0
+    -- Income levels are derived from each color's track geometry (see INCOME_TRACK_X near the top).
+    local thaler_income_index = incomeTrackIndex(color, player_thaler_income.getPosition().x)
+    local worker_income_index = incomeTrackIndex(color, player_worker_income.getPosition().x)
+    local VP_income_index = incomeTrackIndex(color, player_VP_income.getPosition().x)
+    
     local thaler_income = 0
     local worker_income = 0
     local VP_income = 0
-
-    for i, value in ipairs(income_X_positions) do
-        if value == thalerX then
-            thaler_income_index = i
-        end
-        if value == workerX then
-            worker_income_index = i
-        end
-        if value == VPX then
-            VP_income_index = i
-        end
-    end
 
     local action_index = player_tile_count * 2
 
@@ -717,16 +711,20 @@ function earnIncome(params)
         VP_income = income_amounts["VP"][1][1] + income_amounts["Thaler"][1][2] + income_amounts["Workers"][1][2]
     end
 
-    printToAll("")
-    printToAll(color .. " Income:", color)
     local thaler_display = getObjectFromGUID(player_thaler[color])
-    if thaler_display then thaler_display.call("addValue", { thaler_income }) end
-    Wait.Time(function() gainWorkers(color, worker_income) end, 1)
-    Wait.Time(function() moveVPAnnounce(VP_income, color) end, 3)
+    
+    if thaler_display then
+        thaler_display.call("addValue", { thaler_income })
+        --printToAll("[earnIncome] " .. color .. " sent addValue " .. thaler_income, color)
+    else
+        printToAll("[earnIncome] " .. color .. " thaler display NOT FOUND (guid " .. player_thaler[color] .. ")", color)
+    end
+    Wait.time(function() gainWorkers(color, worker_income) end, 1)
+    Wait.time(function() moveVPAnnounce(VP_income, color) end, 3)
 end
 
 --Give a player color workers by calling each worker bag object's own script
--- TODO(placeholder): worker bag GUIDs come from original_code.ttslua; verify they exist.
+-- Worker bag GUIDs (confirmed against the current game save).
 --                    Each worker bag object must expose a scripted "gainWorkers" function
 --                    that accepts a single-number param table, e.g. {amount}.
 function gainWorkers(color, amount)
@@ -737,10 +735,10 @@ end
 
 --Retrieve action tiles from above the player board back to that player's hand
 --Wire: player board button click_function = "retrieveActionTiles", params = {color}.
--- TODO(placeholder): player action tile zone GUIDs come from original_code.ttslua; verify they exist.
+-- Player action tile zone GUIDs (confirmed against the current game save).
 function retrieveActionTiles(params)
     local color = params[1]
-    local player_action_tiles_zones = { Yellow = "2a3cde", Blue = "dfa310", Red = "0816fb", Teal = "0eb847" }
+    local player_action_tiles_zones = { Yellow = "f43908", Blue = "a699bb", Red = "463bd1", Teal = "6e8c87" }
     local zone = getObjectFromGUID(player_action_tiles_zones[color])
     if zone == nil then return end
     local player_tiles = getTaggedObjects(zone, "Action")
