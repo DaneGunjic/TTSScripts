@@ -29,13 +29,27 @@ function startGame()
         end
     end
     if #seatedPlayers~=PLAYER_COUNT then
-        seatedPlayers = {}
-        unseatedPlayers = {}
-        for i=1,PLAYER_COUNT do
-            table.insert(seatedPlayers,t[i])
+        local selected = {}
+        for _,color in ipairs(seatedPlayers) do
+            if #selected < PLAYER_COUNT then table.insert(selected,color) end
         end
-        for i=PLAYER_COUNT+1,4 do
-            table.insert(unseatedPlayers,t[i])
+        for _,color in ipairs(t) do
+            if #selected >= PLAYER_COUNT then break end
+            local already = false
+            for _,c in ipairs(selected) do
+                if c == color then already = true break end
+            end
+            if not already then table.insert(selected,color) end
+        end
+
+        seatedPlayers = selected
+        unseatedPlayers = {}
+        for _,color in ipairs(t) do
+            local isSeated = false
+            for _,c in ipairs(seatedPlayers) do
+                if c == color then isSeated = true break end
+            end
+            if not isSeated then table.insert(unseatedPlayers,color) end
         end
     end
 
@@ -50,7 +64,7 @@ function startGame()
     if FLAGS.USE_AUSTRALIA then
         if FLAGS.USE_COP then
             s = s.setState(3)
-        else 
+        else
             s = s.setState(2)
         end
         if PLAYER_COUNT<3 then
@@ -58,16 +72,16 @@ function startGame()
         else
             b = b.setState(3)
         end
-        
+
     else
         if FLAGS.USE_COP then
             s = s.setState(3)
         end
         if PLAYER_COUNT<3 then
             b = b.setState(2)
-        end 
+        end
     end
-    
+
     Wait.condition(continueSetup, function() return not b.loading_custom end)
 
 end
@@ -98,7 +112,7 @@ function continueSetup()
                 if obj.hasTag('TwoA') then obj.destruct() end
             end
         end
-       
+
     else
         if PLAYER_COUNT < 3 then
             for _,obj in ipairs(getAllObjects()) do
@@ -166,12 +180,16 @@ function continueSetup()
     end
 
     setupCards()
-    
+
     if FLAGS.USE_COP then
         local b1 = getObjectFromGUID('bd87a5')
         local b2 = getObjectFromGUID('ed5edc')
         local b3 = getObjectFromGUID('387023')
         local b4 = getObjectFromGUID('db9b88')
+        b1.shuffle()
+        b2.shuffle()
+        b3.shuffle()
+        b4.shuffle()
         b1.takeObject({
             callback_function = function(spawnedObject)
                 spawnedObject.lock()
@@ -285,7 +303,7 @@ function continueSetup()
             w4.putObject(getObjectFromGUID('8d4f01'))
             w4.putObject(getObjectFromGUID('2cd366'))
         end
-    else    
+    else
         multiDestruct({'e889b2','4517a9',
         'c9f6aa','96572c','7967f4','481f9c',
         '49671c','825790',
@@ -294,10 +312,12 @@ function continueSetup()
         '8d4f01','2cd366',
     })
     end
+
     getObjectFromGUID('bd87a5').destruct()
     getObjectFromGUID('ed5edc').destruct()
     getObjectFromGUID('387023').destruct()
     getObjectFromGUID('db9b88').destruct()
+
     if FLAGS.USE_SHUFFLE then
         if FLAGS.USE_AUSTRALIA then
             shuffleNucBonusesA()
@@ -323,7 +343,7 @@ function continueSetup()
     else
         multiDestruct({'5b146a','8056d5','d44577','04112c','c70d51'})
     end
-   
+
     local coalMineAndShipAssetTable = {
         ["Yellow"] = {'dbe97d','9a7ee9','c9e87f','df668f','7fc5ca'},
         ["Blue"] = {'90778a','a143af','a5bc8c','574e8f','57c86b'},
@@ -364,6 +384,8 @@ function continueSetup()
 
     -- End-game / refill state, turn order, and game start flag.
     init()
+    createZones() -- board scripting zones used by final scoring (see board_network.ttslua)
+    makeUninteractable()
     Turns.enable = true
     Turns.pass_turns = false
     Turns.order = {"Teal", "Red", "Blue", "Yellow"}
@@ -372,6 +394,20 @@ function continueSetup()
         Turns.turn_color = sp
     end
     Wait.time(function() game_started = true end, 3)
+end
+
+--Make VP/board markers uninteractable so players can't move them
+function makeUninteractable()
+    if isDebug then return end
+    local guids = { "9ae661", "bf99a3", "fa874a", "0c714b", "1e65a5", "734d9f", "e36700", "9e2374", "2adf5f", "1423da",
+        "93fcfb", "0b1940", "ca2b26", "6cdd41", "dc1bbb", "300d93", "ff058d", "c7d1cc", "e72595" }
+
+    for _, guid in ipairs(guids) do
+        local obj = getObjectFromGUID(guid)
+        if obj then
+            obj.interactable = false
+        end
+    end
 end
 
 function shiftFragments()
@@ -498,7 +534,7 @@ function createExperimentButtons()
             end
         end
     end
-    
+
     local t3 = {
         getObjectFromGUID('d87f37'),
         getObjectFromGUID('5dd5c3'),
@@ -903,7 +939,7 @@ function setupCards()
             }
         end
     end
-    
+
     local obj = getObjectFromGUID('467643')
     obj.setPositionSmooth(nucleumTable[data.Nucleum])
     local cityCoalMineTokenGuid = {
@@ -1287,11 +1323,11 @@ function setupCards()
                 ['Leipzig'] = {
                     {Vector({-4.53, 1.08, 19.55}), {'y','o','g','w'}},
                     {Vector({-3.09, 1.08, 19.55}), {'y','o','g','w'}},
-    
+
                     {Vector({-7.43, 1.08, 19.55}), {'y',}},
                     {Vector({-5.97, 1.08, 19.55}), {'y',}},
                     {Vector({-7.43, 1.08, 16.68}), {'w',}},
-    
+
                     {Vector({-7.43, 1.08, 18.11}), {'y','o',}},
                     {Vector({-5.97, 1.08, 18.11}), {'g','w',}},
                 },
@@ -1359,7 +1395,7 @@ function setupCards()
             }
         end
     end
-    local urbanBag = getObjectFromGUID('f54250')
+    local urbanBag = getObjectFromGUID('c64ced')
     urbanBag.shuffle()
     --1st urban building
     local city = data.Urban
@@ -1438,11 +1474,11 @@ function setupCards()
         if not (shipLineData == nil) then
             for order, sguid in ipairs(shipGuid) do
                 if order > #shipLineData then
-                    getObjectFromGUID(sguid).destruct()  
+                    getObjectFromGUID(sguid).destruct()
                 else
                     local targetNum = shipLineData[order]
                     if targetNum > shipPositionLimit then
-                        getObjectFromGUID(sguid).destruct() 
+                        getObjectFromGUID(sguid).destruct()
                     else
                         getObjectFromGUID(sguid).setPositionSmooth(shipPosition[targetNum])
                     end
@@ -1528,14 +1564,14 @@ function shiftPowerPlants2a()
     local t = {
         {getObjectFromGUID('8dc671'),Vector({8.67, 1.58, 11.33})},
         {getObjectFromGUID('75fa32'),Vector({6.72, 1.58, 16.71})},
-        {getObjectFromGUID('434936'),Vector({-1.22, 1.59, 7.46})},
+        {getObjectFromGUID('434936'),Vector({-1.3066, 1.59, 8.0562})},
         {getObjectFromGUID('ca8f94'),Vector({-1.39, 1.58, 0.89})},
-        {getObjectFromGUID('30fb86'),Vector({15.07, 1.58, 2.02})},
+        {getObjectFromGUID('30fb86'),Vector({15, 1.58, 1.685})},
     }
     for _,data in ipairs(t) do
         data[1].setPositionSmooth(data[2])
     end
-    getObjectFromGUID('511d72').setPositionSmooth(Vector({15.07, 2.49, 2.02}))
+    getObjectFromGUID('511d72').setPositionSmooth(Vector({15, 2.49, 1.685}))
 end
 
 function shiftPowerPlants4a()
@@ -1560,17 +1596,17 @@ end
 
 function setupContracts()
     if FLAGS.USE_AUSTRALIA then
-        local b1 = getObjectFromGUID('0b7129')
-        local b2 = getObjectFromGUID('c5ae4f')
-        local b3 = getObjectFromGUID('5b6f42')
-        local c1 = getObjectFromGUID('f0c317')
+        local b1 = getObjectFromGUID('68aa01')
+        local b2 = getObjectFromGUID('7bead4')
+        local b3 = getObjectFromGUID('f1d5b4')
+
+        local c1 = getObjectFromGUID('2de7de')
         local c2 = getObjectFromGUID('926013')
         local c3 = getObjectFromGUID('3190e4')
-        
 
         local e1 = {
-            '8df79d',
-            '8352d7'
+            '8352d7',
+            '8df79d'
         }
         local e2 = {
             '270d6f',
@@ -1583,36 +1619,50 @@ function setupContracts()
         for _,e2Guid in ipairs(e2) do
             b2.takeObject({guid=e2Guid}).destruct()
         end
+
+        c1.shuffle()
+        c2.shuffle()
+        c3.shuffle()
+
         for k = 1,5 do
             b1.putObject(c1.takeObject())
         end
+
         for l = 1,5 do
             b2.putObject(c2.takeObject())
         end
+
         b3.putObject(c3.takeObject())
     end
-    getObjectFromGUID('f0c317').destruct()
-    getObjectFromGUID('926013').destruct()
-    getObjectFromGUID('3190e4').destruct()
+
+    --getObjectFromGUID('f0c317').destruct()
+    --getObjectFromGUID('926013').destruct()
+    --getObjectFromGUID('3190e4').destruct()
+
     if FLAGS.USE_COP then
-        local b1 = getObjectFromGUID('0b7129')
-        local b2 = getObjectFromGUID('c5ae4f')
-        local b3 = getObjectFromGUID('9652f4')
+        local b1 = getObjectFromGUID('68aa01')
+        local b2 = getObjectFromGUID('7bead4')
+        local b3 = getObjectFromGUID('74d714')
         local c1 = getObjectFromGUID('76152c')
         local c2 = getObjectFromGUID('45b62b')
         local c3 = getObjectFromGUID('ff8182')
+
+        c1.shuffle()
+        c2.shuffle()
+        c3.shuffle()
+
         for k = 1,2 do
             b1.putObject(c1.takeObject())
         end
         b2.putObject(c2.takeObject())
         b3.putObject(c3.takeObject())
     end
-    getObjectFromGUID('76152c').destruct()
-    getObjectFromGUID('45b62b').destruct()
-    getObjectFromGUID('ff8182').destruct()
+    --getObjectFromGUID('76152c').destruct()
+    --getObjectFromGUID('45b62b').destruct()
+    --getObjectFromGUID('ff8182').destruct()
 
     --silvers
-    local b = getObjectFromGUID('0b7129')
+    local b = getObjectFromGUID('68aa01')
     local toKeep = 6
     if FLAGS.USE_AUSTRALIA then
         toKeep = 8
@@ -1628,6 +1678,9 @@ function setupContracts()
             toKeep = 12
         end
     end
+
+    b.shuffle()
+
     for i=1,(b.getQuantity()-toKeep) do
         b.takeObject().destruct()
     end
@@ -1641,7 +1694,7 @@ function setupContracts()
     end
 
     --gold
-    local b = getObjectFromGUID('c5ae4f')
+    local b = getObjectFromGUID('7bead4')
     local toKeep = 10
     if FLAGS.USE_AUSTRALIA then
         toKeep = 12
@@ -1657,6 +1710,9 @@ function setupContracts()
             toKeep = 16
         end
     end
+
+    b.shuffle()
+
     for i=1,(b.getQuantity()-toKeep) do
         b.takeObject().destruct()
     end
@@ -1671,17 +1727,20 @@ function setupContracts()
 
     --purple
     local t = {
-        {getObjectFromGUID('5b6f42'),Vector({-14.45, 1.08, 8.47})},
-        {getObjectFromGUID('4b95b8'),Vector({-15.34, 1.08, 6.85})},
-        {getObjectFromGUID('9652f4'),Vector({-13.56, 1.08, 6.85})},
+        {getObjectFromGUID('f1d5b4'),Vector({-14.45, 1.08, 8.47})},
+        {getObjectFromGUID('95d292'),Vector({-15.34, 1.08, 6.85})},
+        {getObjectFromGUID('74d714'),Vector({-13.56, 1.08, 6.85})},
     }
     for _,data in ipairs(t) do
+        data[1].shuffle()
         data[1].takeObject({position=data[2],rotation={0,180,0}})
         data[1].destruct()
     end
 
     --starters
-    local b = getObjectFromGUID('5c8454')
+    local b = getObjectFromGUID('08a7ed')
+		b.shuffle()
+
     local playerTable = {
         ['Yellow'] = Vector({-21.34, 0.98, -19.13}),
         ['Blue'] = Vector({-1.48, 0.98, -19.16}),
@@ -1691,7 +1750,8 @@ function setupContracts()
     for _,color in ipairs(seatedPlayers) do
         b.takeObject({position=playerTable[color], rotation={0,180,0}})
     end
-    b.destruct()
+
+    --b.destruct()
 end
 
 function setupActionTiles()
@@ -1719,14 +1779,14 @@ function setupActionTiles()
             '43ba67',
             'b7432d'
         }
-        
+
         for _,e1Guid in ipairs(e1) do
             b1.takeObject({guid=e1Guid}).destruct()
         end
         for _,e2Guid in ipairs(e2) do
             b2.takeObject({guid=e2Guid}).destruct()
         end
-        
+
         for k = 1,5 do
             b1.putObject(c1.takeObject())
         end
@@ -1875,7 +1935,7 @@ function setupEndGameCondition()
             end
         end
     end
-    
+
 end
 
 -------------------------------------------------------
@@ -2019,4 +2079,3 @@ function refillActionTiles()
     end
     Wait.time(function() refilling_action_tiles = false end, 2)
 end
-

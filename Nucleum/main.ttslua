@@ -3,6 +3,7 @@
 #include !\Nucleum\ui_manager.ttslua
 #include !\Nucleum\game_setup.ttslua
 #include !\Nucleum\end_game.ttslua
+#include !\Nucleum\board_network.ttslua
 #include !\Nucleum\final_scoring.ttslua
 
 function onLoad(saved_data)
@@ -12,6 +13,7 @@ function onLoad(saved_data)
     else
         getSnapTable()
     end
+    makeUninteractable()
 
     -- Load saved state
     if saved_data ~= nil and saved_data ~= "" then
@@ -24,11 +26,50 @@ function onLoad(saved_data)
             kings_day_count = state[4]
             game_started = state[5]
             nucleum_placement_triggered = state[6]
+            building_zones = state[7]
+
+            if eg_is_triggered == true then
+                local board = getObjectFromGUID("ca2b26")
+                if board then board.call("createFinalScoringButton") end
+            end
         end
     end
 end
 
 function onSave()
-    local data_to_save = { player_VP, eg_triggers, eg_is_triggered, kings_day_count, game_started, nucleum_placement_triggered }
+    local data_to_save = { player_VP, eg_triggers, eg_is_triggered, kings_day_count, game_started,
+        nucleum_placement_triggered, building_zones }
     return JSON.encode(data_to_save)
+end
+
+--Debug hotkeys (only when isDebug is on): 1 = recalculate final scoring, 2 = rebuild networks
+function onScriptingButtonDown(index, color)
+    if not isDebug then return end
+
+    if index == 1 and game_started == true then finalScoringCalculate() end
+    if index == 2 and game_started == true then createNetworkGraphs() end
+end
+
+--Debug chat command (only when isDebug is on): "/goale" reports what ultimateGoalE counts
+--for your own color; "/goale Blue" (or "!goale Blue") checks a specific color.
+function onChat(message, player)
+    if not isDebug then return end
+
+    local prefix = message:sub(1, 1)
+    if prefix ~= "/" and prefix ~= "!" then return end
+    local cmd, arg = message:sub(2):match("^(%S+)%s*(.*)$")
+    if cmd ~= "goale" then return end
+
+    local color = arg
+    if color == "" then
+        color = player ~= nil and player.color or nil
+    else
+        color = color:sub(1, 1):upper() .. color:sub(2):lower()
+    end
+
+    if color ~= "Yellow" and color ~= "Blue" and color ~= "Red" and color ~= "Teal" then
+        printToAll("Ultimate Goal E: unknown color '" .. tostring(arg) .. "' (use Yellow/Blue/Red/Teal)", { 1, 0.4, 0.4 })
+        return
+    end
+    debugUltimateGoalE(color)
 end

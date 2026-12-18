@@ -2,16 +2,9 @@
 -- Ported verbatim from original_code.ttslua (the "Final Scoring" section, L2514-3318),
 -- plus the small helper functions that section relies on.
 --
--- !! NOT YET RUNNABLE ON ITS OWN !! The ported scoring calls into board infrastructure that
--- has not been ported to this mod yet. Before finalScoring() will work you still need:
---   1. createBuildingTable() / createNetworkGraphs() / reverseConnectionPair() and the
---      graph/"ConnectedComponents" class library (original_code.ttslua L1-375, L3662-3929).
---      They populate player_buildings, city_buildings, player_city_network_id, player_networks
---      which fs_Milestones / fs_UltimateGoal / fs_Resources / fs_EnergizedBuildings read.
---   2. The global building_zones table (built by the board setup: createZones + initBuildingTables12/34,
---      original_code.ttslua L2112-2512). Without it createBuildingTable() errors on pairs(building_zones).
---   3. createBuildingTable() must be called during setup, and player_buildings kept up to date as
---      buildings/rails are placed (original wires this through onObjectDrop / onObjectEnterZone).
+-- Depends on board_network.ttslua: createZones() (called in continueSetup, building_zones is
+-- saved/loaded in main.ttslua) and createNetworkGraphs(), which rebuilds player_buildings,
+-- city_buildings, player_city_network_id and player_networks from the board at scoring time.
 --
 -- GUIDs (swapped to our save's confirmed values, taken from the mod's end_game.ttslua):
 --   score card object                 : "0ab63d"            (updateScoreCard)
@@ -185,6 +178,12 @@ function finalScoringCalculate()
                 Teal = 0
             },
             ["Energized Cities"] = {
+                Yellow = 0,
+                Blue = 0,
+                Red = 0,
+                Teal = 0
+            },
+            ["Boats"] = {
                 Yellow = 0,
                 Blue = 0,
                 Red = 0,
@@ -575,6 +574,28 @@ function fs_Milestones()
         end
     end
 
+    --Milestone Calculation: Boats
+    function milestoneBoats(marker, multi)
+        local color = getObjectColor(marker)
+        if color ~= nil then
+            local boat_count = 0
+            for _, city_type_table in pairs(building_zones) do
+                for _, zone_guid in ipairs(city_type_table["Boat"] or {}) do
+                    local zone = getObjectFromGUID(zone_guid)
+                    if zone then
+                        for _, boat in ipairs(zone.getObjects()) do
+                            if boat.hasTag("Boat") and boat.hasTag(color) then
+                                boat_count = boat_count + 1
+                            end
+                        end
+                    end
+                end
+            end
+            local vp = boat_count * multi
+            final_scoring_VP["Milestones"]["Boats"][color] = vp + final_scoring_VP["Milestones"]["Boats"][color]
+        end
+    end
+
     for _, milestone_section in ipairs(milestone_section_zones) do
         local milestone = getTaggedObjects(milestone_section, "Milestone")[1]
         for _, marker in ipairs(getTaggedObjects(milestone_section, "Star")) do
@@ -596,6 +617,8 @@ function fs_Milestones()
                         milestoneRailways(marker, multi - 1)
                     elseif milestone.getName() == "Energized Cities" then
                         milestoneEnergizedCities(marker, multi - 1)
+                    elseif milestone.getName() == "Boats" then
+                        milestoneBoats(marker, multi - 1)
                     end
                 end
             end
@@ -610,6 +633,61 @@ function fs_Milestones()
     end
 
     return true
+end
+
+--Count the given color's workers resting on the Court board. One thick upward box-cast covers the whole board.
+--Pass draw_debug = true to visualize the cast box. Returns the worker count.
+function countCourtWorkers(color, draw_debug)
+    local court_worker_count = 0
+    local court = getObjectFromGUID("4517a9")
+    if court == nil then return 0 end
+
+    local bounds = court.getBoundsNormalized()
+    if bounds == nil then return 0 end
+
+    local center = bounds.center
+    local size = bounds.size
+    local board_top = center.y + size.y / 2
+    local box_height = 2.5
+
+    local hits = Physics.cast({
+        origin = { center.x, board_top + box_height / 2 - 0.25, center.z },
+        direction = { 0, 1, 0 },
+        type = 3,
+        size = { size.x, box_height, size.z },
+        max_distance = 0,
+        debug = draw_debug == true
+    })
+
+    local counted = {}
+    for _, hit in ipairs(hits) do
+        local obj = hit.hit_object
+        if obj ~= nil and not counted[obj.getGUID()] and obj.hasTag("Worker") and obj.hasTag(color) then
+            counted[obj.getGUID()] = true
+            court_worker_count = court_worker_count + 1
+        end
+    end
+    return court_worker_count
+end
+
+--Debug helper for onChat (main.ttslua): reports what ultimateGoalE counts for a color,
+--drawing the cast box and printing the count + resulting VP.
+function debugUltimateGoalE(color)
+    if getObjectFromGUID("4517a9") == nil then
+        printToAll("Ultimate Goal E: Court board (4517a9) not found", { 1, 0.4, 0.4 })
+        return
+    end
+
+    local count = countCourtWorkers(color, true)
+    local vp = 0
+    if count >= 9 then
+        vp = 21
+    elseif count >= 7 then
+        vp = 10
+    elseif count >= 5 then
+        vp = 4
+    end
+    printToAll("Ultimate Goal E [" .. tostring(color) .. "]: " .. count .. " court worker(s) => " .. vp .. " VP", { 1, 0.9, 0 })
 end
 
 --Final Scoring Calculations Ultimate Goal
@@ -708,6 +786,49 @@ function fs_UltimateGoal()
         final_scoring_VP["UltimateGoal"][color] = vp
     end
 
+    --Court Workers (E): 5/7/9 workers on the Court board = 4/10/21 VP
+    function ultimateGoalE(color)
+        local court_worker_count = countCourtWorkers(color)
+
+        local vp = 0
+        if court_worker_count >= 9 then
+            vp = 21
+        elseif court_worker_count >= 7 then
+            vp = 10
+        elseif court_worker_count >= 5 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
+    --Action Tiles (F): 12/14/16 Action tiles = 4/10/21 VP
+    function ultimateGoalF(color)
+        local action_tile_count = 0
+
+        --Action tiles still sitting in the player's action-tile zone
+        local player_action_tiles_zones = { Yellow = "f43908", Blue = "a699bb", Red = "463bd1", Teal = "6e8c87" }
+        action_tile_count = action_tile_count + #getTaggedObjects(getObjectFromGUID(player_action_tiles_zones[color]), "Action")
+
+        --Action tiles the player has retrieved into their hand
+        if Player[color] ~= nil then
+            for _, obj in ipairs(Player[color].getHandObjects()) do
+                if obj.hasTag("Action") then
+                    action_tile_count = action_tile_count + 1
+                end
+            end
+        end
+
+        local vp = 0
+        if action_tile_count >= 16 then
+            vp = 21
+        elseif action_tile_count >= 14 then
+            vp = 10
+        elseif action_tile_count >= 12 then
+            vp = 4
+        end
+        final_scoring_VP["UltimateGoal"][color] = vp
+    end
+
     --Calculate Points for each player using above functions
     for color, tech_zone in pairs({ Yellow = "2eb5bf", Blue = "5fa85a", Red = "f07709", Teal = "e5eefa" }) do
         for _, tech_tile in ipairs(getTaggedObjects(getObjectFromGUID(tech_zone), "Technology")) do
@@ -719,6 +840,10 @@ function fs_UltimateGoal()
                 ultimateGoalC(color)
             elseif tech_tile.getGUID() == "d79c74" then
                 ultimateGoalD(color)
+						elseif tech_tile.getGUID() == "a72f25" then
+                ultimateGoalE(color)
+						elseif tech_tile.getGUID() == "0e2743" then
+                ultimateGoalF(color)
             end
         end
     end
